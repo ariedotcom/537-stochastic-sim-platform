@@ -1,0 +1,5 @@
+# Libraries are added milestone by milestone, so this file only lists what the
+# committed code actually uses. Allowed libraries: spec section 7.
+streamlit>=1.50   # tested with 1.67
+pandas>=2.0
+pytest>=7.0

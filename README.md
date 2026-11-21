@@ -1,0 +1,57 @@
+# Stochastic Simulation Platform
+
+BIOEN 537 term project (Angela Wei, Arie Lin-Goldstein). A Streamlit web app
+that simulates mass-action reaction models with the Gillespie direct method.
+The full specification is in `docs/specification_v3.md`.
+
+## Run it locally
+
+```
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+Run the tests with `pytest` (from the repository's top folder).
+
+## Repository layout
+
+Files marked *(later)* do not exist yet; they show where each milestone's
+code will go.
+
+```
+app.py                     Streamlit entry point: page title and the five tabs
+requirements.txt           libraries used so far (grows by milestone)
+pytest.ini                 lets tests import the stochsim package
+stochsim/                  core code, no Streamlit, all testable with pytest
+    examples.py            example models quoted from the spec
+    form.py                M1   form tables -> model text
+    parser.py              M2-3 model text -> model, all errors    (later)
+    model.py               M2-4 model data, stoichiometry,
+                                 propensities                      (later)
+    gillespie.py           M5, M13, M15  single run, events        (later)
+    grid.py                M7   time-grid sampling                 (later)
+    ensemble.py            M8   Welford statistics, seeds          (later)
+    export_antimony.py     M11                                     (later)
+    export_sbml.py         M12                                     (later)
+    validation.py          M10, M11, M14  tests V1-V5              (later)
+ui/                        Streamlit code, one file per tab
+    model_tab.py           M1   form + text box
+    single_run_tab.py      M6                                      (later)
+    ensemble_tab.py        M9                                      (later)
+    validation_tab.py      M10                                     (later)
+    export_tab.py          M11-12                                  (later)
+tests/                     one test file per milestone
+    test_m1_form.py
+    test_app_smoke.py      the app starts without errors
+validation/
+    tellurium_reference.py M11  run locally, writes reference CSV  (later)
+docs/
+    specification_v3.md
+    acceptance/M1.md       hand checks for each milestone
+```
+
+## Milestone status
+
+| Milestone | Status |
+| --- | --- |
+| M1 Model-entry form | code delivered; awaiting team acceptance |

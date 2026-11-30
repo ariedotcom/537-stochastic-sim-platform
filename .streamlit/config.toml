@@ -1,0 +1,10 @@
+# Streamlit settings, read automatically by `streamlit run app.py`
+# (locally and on Streamlit Community Cloud).
+
+[client]
+# Hide the developer menu and its keyboard shortcuts (e.g. pressing "C"
+# outside a table opened a "Clear caches" dialog during the M1 hand test).
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

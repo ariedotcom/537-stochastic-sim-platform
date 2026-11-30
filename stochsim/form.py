@@ -95,30 +95,85 @@ def collapse_spaces(text: str) -> str:
     return " ".join(text.split())
 
 
-def parse_side(text: str) -> list[Term] | None:
+def read_side(text: str) -> tuple[list[Term] | None, str | None]:
     """Read one side of a reaction as typed in the form.
 
-    Returns a list of terms ([] for a blank side), or None if any part of the
-    side cannot be read. Repeated species are NOT combined here ("A + A" stays
-    two terms); combining is the parser's job (M2), so the text keeps what the
-    user typed.
+    Returns (terms, problem):
+      * readable side: (list of terms, None); a blank side gives ([], None)
+      * unreadable side: (None, a plain-language description of the problem)
+
+    Repeated species are NOT combined here ("A + A" stays two terms);
+    combining is the parser's job (M2), so the text keeps what the user typed.
     """
     text = text.strip()
     if text == "":
-        return []
+        return [], None
     terms = []
     for piece in text.split("+"):
-        match = TERM_RE.match(piece.strip())
+        piece = piece.strip()
+        if piece == "":
+            return None, ("has an empty term: check for two '+' signs in a row, "
+                          "or a '+' at the start or end")
+        match = TERM_RE.match(piece)
         if match is None:
-            return None                      # e.g. "A ++ B" or "2.5 A"
+            return None, (f"'{piece}' is not a species term: expected a name such "
+                          "as A, optionally with a whole number in front, such as 2 A")
         number, dollar, name = match.groups()
         if name in RESERVED_WORDS:
-            return None
+            return None, f"'{name}' is a reserved word and cannot be a species name"
         coefficient = int(number) if number is not None else None
         if coefficient == 0:
-            return None                      # grammar: posint is >= 1
+            return None, f"'{piece}': the number in front must be at least 1"
         terms.append(Term(coefficient, dollar is not None, name))
-    return terms
+    return terms, None
+
+
+def parse_side(text: str) -> list[Term] | None:
+    """The terms of one reaction side, or None if it cannot be read."""
+    return read_side(text)[0]
+
+
+def reaction_problems(reactions: list[ReactionRow],
+                      include_incomplete: bool = False) -> list[str]:
+    """Plain-language messages for reaction rows the form cannot read.
+
+    Rows are numbered from 1 as they appear in the table. Only problems the
+    form can see in a single cell are reported here: a side that cannot be
+    read, a missing or invalid rate-constant name, or an invalid reaction
+    name. Model rules (e.g. too many reactant molecules, duplicate names)
+    are checked by the model checker (M3).
+
+    A missing rate constant is only reported once the row looks finished,
+    so the message does not appear while the user is still typing the row:
+      * include_incomplete=False (while typing): only when both reactants
+        and products are filled in;
+      * include_incomplete=True (after Generate is pressed): for every
+        non-blank row, because reactants or products may rightly be blank
+        (e.g. "D -> ; k5"), and such a row must not slip through.
+    Unreadable cells are always reported straight away.
+    """
+    problems = []
+    for number, row in enumerate(reactions, start=1):
+        if is_blank_reaction(row):
+            continue
+        where = f"Reaction row {number}"
+        name = row.name.strip()
+        if name and not is_identifier(name):
+            problems.append(f"{where}: '{name}' is not a valid reaction name "
+                            "(use letters, digits and _, starting with a letter or _).")
+        for label, side in (("reactants", row.reactants), ("products", row.products)):
+            problem = read_side(side)[1]
+            if problem:
+                problems.append(f"{where}, {label}: {problem}.")
+        k = row.rate_constant.strip()
+        row_looks_finished = bool(row.reactants.strip() and row.products.strip())
+        if k == "":
+            if include_incomplete or row_looks_finished:
+                problems.append(f"{where}: the rate constant is missing.")
+        elif not is_identifier(k):
+            problems.append(f"{where}: '{k}' is not a valid rate-constant name "
+                            "(use letters, digits and _, starting with a letter or _).")
+    return problems
 
 
 def format_species_amount(raw: str) -> str:

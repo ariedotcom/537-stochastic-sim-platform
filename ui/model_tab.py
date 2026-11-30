@@ -25,6 +25,7 @@ from stochsim.form import (
     ReactionRow,
     SpeciesRow,
     generate_model_text,
+    reaction_problems,
     sync_tables,
 )
 
@@ -45,8 +46,25 @@ def _text(cell) -> str:
     return str(cell).strip()
 
 
+def _plain_index(frame: pd.DataFrame) -> pd.DataFrame:
+    """Give a table the plain row index 0, 1, 2, ...
+
+    Needed because Streamlit shows any other kind of index as an extra,
+    editable first column that must be filled in. A new row with that cell
+    empty is never sent back to Python, so its species were not added to
+    the tables (bug found in M1 hand test, part B step 1).
+    """
+    frame = frame.reset_index(drop=True)
+    # Show empty text cells as blank rather than a grey "None".
+    text_columns = [c for c in frame.columns if c != "boundary"]
+    frame[text_columns] = frame[text_columns].astype("object").where(
+        frame[text_columns].notna(), "")
+    return frame
+
+
 def _empty_frame(columns: list[str]) -> pd.DataFrame:
-    frame = pd.DataFrame({c: pd.Series(dtype="object") for c in columns})
+    frame = pd.DataFrame({c: pd.Series(dtype="object") for c in columns},
+                         index=pd.RangeIndex(0))
     if "boundary" in columns:
         frame["boundary"] = frame["boundary"].astype("bool")
     return frame
@@ -96,11 +114,15 @@ def _init_state() -> None:
     state.setdefault("species_df", _empty_frame(SPECIES_COLUMNS))
     state.setdefault("constants_df", _empty_frame(CONSTANT_COLUMNS))
     state.setdefault("events_df", _empty_frame(EVENT_COLUMNS))
-    # The editors' keys include this number. Raising it gives the editors
-    # fresh keys, so they redraw from the saved DataFrames (needed after rows
-    # are added automatically).
-    state.setdefault("form_version", 0)
+    # The species and rate-constant editors' keys include this number.
+    # Raising it gives those two editors fresh keys, so they redraw from the
+    # saved DataFrames (needed after rows are added automatically).
+    # The reactions and events editors keep fixed keys and are never
+    # redrawn, so typing in them is never interrupted.
+    state.setdefault("tables_version", 0)
     state.setdefault("model_text", EXAMPLE_MODEL)
+    # Becomes True the first time Generate is pressed (stricter messages).
+    state.setdefault("generate_pressed", False)
 
 
 # --------------------------------------------------------------------------
@@ -110,7 +132,7 @@ def _init_state() -> None:
 def render() -> None:
     _init_state()
     state = st.session_state
-    version = state.form_version
+    version = state.tables_version
 
     st.subheader("Enter a model with the form")
     st.caption("Fill in the tables, then press **Generate model text**. "
@@ -120,7 +142,7 @@ def render() -> None:
     st.markdown("**Reactions** (one per row)")
     reactions = st.data_editor(
         state.reactions_df,
-        key=f"reactions_editor_{version}",
+        key="reactions_editor",
         num_rows="dynamic",
         hide_index=True,
         width="stretch",
@@ -135,6 +157,11 @@ def render() -> None:
                 "Rate constant", help="Name of the rate constant, e.g. k1."),
         },
     )
+
+    # Messages about reaction cells that cannot be read go here, just under
+    # the reactions table. The box is filled in further down, once we know
+    # whether Generate has been pressed.
+    reaction_messages = st.container()
 
     st.markdown("**Species**")
     species = st.data_editor(
@@ -170,7 +197,7 @@ def render() -> None:
     st.markdown("**Events** (one per row)")
     events = st.data_editor(
         state.events_df,
-        key=f"events_editor_{version}",
+        key="events_editor",
         num_rows="dynamic",
         hide_index=True,
         width="stretch",
@@ -186,20 +213,29 @@ def render() -> None:
     new_species, new_constants, changed = sync_tables(
         _reaction_rows(reactions), _species_rows(species), _constant_rows(constants))
     if changed:
-        # Save every table as currently edited, then redraw the editors.
-        state.reactions_df = reactions
-        state.species_df = _species_frame(new_species)
-        state.constants_df = _constant_frame(new_constants)
-        state.events_df = events
-        state.form_version += 1
+        # Save the two tables as currently edited plus the new rows, then
+        # redraw just those two editors.
+        state.species_df = _plain_index(_species_frame(new_species))
+        state.constants_df = _plain_index(_constant_frame(new_constants))
+        state.tables_version += 1
         st.rerun()
 
     if st.button("Generate model text", type="primary",
                  help="Write the form's model into the text box below (replaces its contents)."):
         # Allowed because the text box below has not been drawn yet in this run.
+        # From now on, also flag rows whose rate constant is missing even if
+        # their reactants or products are blank (see reaction_problems).
+        state.generate_pressed = True
         state.model_text = generate_model_text(
             _reaction_rows(reactions), _species_rows(species),
             _constant_rows(constants), _event_rows(events))
+
+    # Reaction cells that cannot be read are still written into the text as
+    # typed when Generate is pressed; these messages tell the user straight away.
+    with reaction_messages:
+        for problem in reaction_problems(_reaction_rows(reactions),
+                                         include_incomplete=state.generate_pressed):
+            st.error(problem)
 
     st.divider()
     st.subheader("Model text")

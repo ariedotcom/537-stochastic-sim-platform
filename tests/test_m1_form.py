@@ -136,3 +136,64 @@ def test_blank_rows_are_skipped():
     events = [EventRow(), EventRow("time > 5", "A = 0,  k1 = 2")]
     text = generate_model_text(reactions, [], [], events)
     assert text == "A -> ; k1\nat time > 5: A = 0, k1 = 2"
+
+
+# ---- Error messages for reactions the form cannot read (added after hand test)
+
+from stochsim.form import reaction_problems
+
+
+def test_doubled_plus_gives_error_naming_row_and_column():
+    reactions = [ReactionRow("J1", "A + B", "C", "k1"), ReactionRow("", "A ++ B", "C", "k1")]
+    problems = reaction_problems(reactions)
+    assert len(problems) == 1
+    assert problems[0].startswith("Reaction row 2, reactants: has an empty term")
+
+
+def test_other_unreadable_cells_give_errors():
+    problems = reaction_problems([
+        ReactionRow("J 1", "2.5 A", "0 C", "k 1"),
+        ReactionRow("", "time", "", ""),
+    ], include_incomplete=True)
+    assert problems == [
+        "Reaction row 1: 'J 1' is not a valid reaction name "
+        "(use letters, digits and _, starting with a letter or _).",
+        "Reaction row 1, reactants: '2.5 A' is not a species term: expected a name "
+        "such as A, optionally with a whole number in front, such as 2 A.",
+        "Reaction row 1, products: '0 C': the number in front must be at least 1.",
+        "Reaction row 1: 'k 1' is not a valid rate-constant name "
+        "(use letters, digits and _, starting with a letter or _).",
+        "Reaction row 2, reactants: 'time' is a reserved word and cannot be a species name.",
+        "Reaction row 2: the rate constant is missing.",
+    ]
+
+
+def test_valid_reactions_and_blank_rows_give_no_errors():
+    reactions = [ReactionRow(), ReactionRow("J1", "A + B", "C", "k1"),
+                 ReactionRow("", "", "A", "k4"), ReactionRow("", "$X", "2A", "k6")]
+    assert reaction_problems(reactions) == []
+
+
+# ---- When "rate constant is missing" appears (revised after hand test) ------
+
+def test_missing_constant_not_reported_while_row_is_being_typed():
+    rows = [ReactionRow("J1", "", "", ""), ReactionRow("", "A + B", "", "")]
+    assert reaction_problems(rows) == []
+
+
+def test_missing_constant_reported_once_both_sides_filled():
+    rows = [ReactionRow("J1", "A + B", "C", "")]
+    assert reaction_problems(rows) == ["Reaction row 1: the rate constant is missing."]
+
+
+def test_after_generate_missing_constant_reported_even_with_blank_side():
+    rows = [ReactionRow("J5", "D", "", ""), ReactionRow("J4", "", "A", "")]
+    assert reaction_problems(rows, include_incomplete=True) == [
+        "Reaction row 1: the rate constant is missing.",
+        "Reaction row 2: the rate constant is missing.",
+    ]
+
+
+def test_unreadable_cell_reported_straight_away_even_if_row_unfinished():
+    rows = [ReactionRow("", "A ++ B", "", "")]
+    assert len(reaction_problems(rows)) == 1

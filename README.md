@@ -22,6 +22,7 @@ code will go.
 app.py                     Streamlit entry point: page title and the five tabs
 requirements.txt           libraries used so far (grows by milestone)
 pytest.ini                 lets tests import the stochsim package
+.streamlit/config.toml     app settings (hides the developer menu and shortcuts)
 stochsim/                  core code, no Streamlit, all testable with pytest
     examples.py            example models quoted from the spec
     form.py                M1   form tables -> model text
@@ -54,4 +55,4 @@ docs/
 
 | Milestone | Status |
 | --- | --- |
-| M1 Model-entry form | code delivered; awaiting team acceptance |
+| M1 Model-entry form | revision 3 (hand-test fixes); awaiting team re-test of part B |

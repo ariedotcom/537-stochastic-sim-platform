@@ -6,7 +6,7 @@ Spec section 5: one page, five tabs. Tabs fill in milestone by milestone.
 
 import streamlit as st
 
-from ui import model_tab
+from ui import model_tab, single_run_tab
 
 st.set_page_config(page_title="Stochastic Simulation Platform", layout="wide")
 st.title("Stochastic Simulation Platform")
@@ -18,7 +18,7 @@ with tab_model:
     model_tab.render()
 
 with tab_single:
-    st.info("Single run arrives in milestones M5–M6.")
+    single_run_tab.render()
 
 with tab_ensemble:
     st.info("Ensemble runs arrive in milestones M7–M9.")

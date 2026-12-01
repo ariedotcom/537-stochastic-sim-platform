@@ -3,4 +3,5 @@
 streamlit>=1.50   # tested with 1.67
 pandas>=2.0
 numpy>=1.26
+plotly>=5.0
 pytest>=7.0

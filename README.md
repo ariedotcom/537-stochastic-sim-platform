@@ -30,15 +30,19 @@ stochsim/                  core code, no Streamlit, all testable with pytest
     checker.py             M3   values, events, all errors and warnings
     model.py               M4   stoichiometry matrix, propensities
     gillespie.py           M5   single run (Gillespie direct method)
+                           M6   firing cap: 1,000,000 per run (team decision)
                            M13, M15  events                        (later)
     grid.py                M7   time-grid sampling                 (later)
     ensemble.py            M8   Welford statistics, seeds          (later)
     export_antimony.py     M11                                     (later)
     export_sbml.py         M12                                     (later)
     validation.py          M10, M11, M14  tests V1-V5              (later)
+    seeds.py               M6   seed box: read or generate a seed
+    csv_output.py          M6   single-run CSV; ensemble CSV in M8-9
+    plots.py               M6   step plot; ensemble plots in M9
 ui/                        Streamlit code, one file per tab
     model_tab.py           M1   form + text box; M2-4 Check model
-    single_run_tab.py      M6                                      (later)
+    single_run_tab.py      M6   end time, seed, Run, step plot, CSV
     ensemble_tab.py        M9                                      (later)
     validation_tab.py      M10                                     (later)
     export_tab.py          M11-12                                  (later)
@@ -48,6 +52,8 @@ tests/                     one test file per milestone
     test_m3_checker.py
     test_m4_model.py
     test_m5_gillespie.py
+    test_m6_single_run.py
+    test_firing_cap.py
     test_app_smoke.py      the app starts without errors
 validation/
     tellurium_reference.py M11  run locally, writes reference CSV  (later)
@@ -64,4 +70,5 @@ docs/
 | M2 Parse reactions | accepted |
 | M3 Parse values, events and errors | accepted |
 | M4 Stoichiometry and propensities | accepted |
-| M5 Single Gillespie run (engine) | code delivered; awaiting team acceptance |
+| M5 Single Gillespie run (engine) | accepted |
+| M6 Step plot and CSV | code delivered; awaiting team acceptance |

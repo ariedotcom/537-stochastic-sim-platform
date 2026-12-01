@@ -8,6 +8,11 @@ Spec references:
 Events are not applied yet: the engine ignores them until M13 (spec section
 9, M3). The Single run tab (M6) will warn the user when a model has events.
 
+Firing cap (team decision, M6): a run stops after MAX_FIRINGS reaction
+firings, keeping everything simulated so far, and is marked as stopped
+early. This protects the app from models that grow without limit. The
+largest run the spec needs (V1 model, t_end = 200) has about 4,000 firings.
+
 Random numbers: every step draws r1 and then r2 with two separate calls to
 rng.random(), always in that order (spec section 3, Step 3). Keeping exactly
 this order is what makes a seed reproduce a run byte for byte (V3).
@@ -22,26 +27,38 @@ import numpy as np
 
 from stochsim.model import CompiledModel, propensities
 
+# Most firings one run may have (team decision, M6). About 50 s of
+# computing and 250 MB of memory at the cap, measured with our engine.
+MAX_FIRINGS = 1_000_000
+
 
 @dataclass
 class Run:
     """The record of one run: one row per recorded state.
 
     Row 0 is the initial state at t = 0; then one row per reaction firing.
+    If stopped_at_cap is True, the run reached MAX_FIRINGS before t_end and
+    the state after the last recorded time is unknown.
     """
     species: list[str]
     times: np.ndarray    # float64, shape (rows,)
     counts: np.ndarray   # int64, shape (rows, number of species)
+    stopped_at_cap: bool = False
 
 
-def simulate(model: CompiledModel, t_end: float, rng) -> Run:
+def simulate(model: CompiledModel, t_end: float, rng,
+             max_firings: int | None = None) -> Run:
     """One Gillespie direct-method run from t = 0 to t_end (spec section 3).
 
     rng is a random number generator with a .random() method, e.g.
     numpy.random.default_rng(seed). Use single_run() to run from a seed.
+    max_firings defaults to MAX_FIRINGS (looked up when the run starts, so
+    tests can lower it).
     """
     if not (math.isfinite(t_end) and t_end >= 0):
         raise ValueError("t_end must be a number >= 0")
+    limit = MAX_FIRINGS if max_firings is None else max_firings
+    stopped_at_cap = False
 
     nu = model.stoichiometry
     t = 0.0
@@ -77,6 +94,11 @@ def simulate(model: CompiledModel, t_end: float, rng) -> Run:
         # Step 4: stop if the next firing would be after t_end; otherwise fire.
         if t + tau > t_end:
             break
+        # Firing cap: another firing is due before t_end, but the run has
+        # already had the most firings allowed. Stop and say so.
+        if len(times) - 1 >= limit:
+            stopped_at_cap = True
+            break
         t += tau
         x += nu[:, j]
         times.append(t)
@@ -84,9 +106,11 @@ def simulate(model: CompiledModel, t_end: float, rng) -> Run:
 
     return Run(species=list(model.species),
                times=np.array(times, dtype=np.float64),
-               counts=np.array(states, dtype=np.int64))
+               counts=np.array(states, dtype=np.int64),
+               stopped_at_cap=stopped_at_cap)
 
 
-def single_run(model: CompiledModel, t_end: float, seed: int) -> Run:
+def single_run(model: CompiledModel, t_end: float, seed: int,
+               max_firings: int | None = None) -> Run:
     """A single run from a seed, as in spec section 4."""
-    return simulate(model, t_end, np.random.default_rng(seed))
+    return simulate(model, t_end, np.random.default_rng(seed), max_firings)

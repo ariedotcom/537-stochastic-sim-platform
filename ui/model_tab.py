@@ -9,8 +9,10 @@ How the pieces fit together:
     into the text box. Information flows form -> text only: the form never
     reads the text box, so editing the text cannot change the form.
 
-Coming later in this tab: file upload (.txt/.ant) and the "Check model"
-button (M2/M3).
+M2 adds a first version of the "Check model" button, which shows the
+reactions read from the text box. M3 and M4 extend it to the full display of
+spec section 5 (species and initial counts, propensities, stoichiometry
+matrix, warnings and errors). Coming later: file upload (.txt/.ant).
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ from stochsim.form import (
     reaction_problems,
     sync_tables,
 )
+from stochsim.parser import ParsedModel, format_counts, parse_model
 
 REACTION_COLUMNS = ["name", "reactants", "products", "rate_constant"]
 SPECIES_COLUMNS = ["name", "amount", "boundary"]
@@ -242,3 +245,27 @@ def render() -> None:
     st.text_area(
         "Model text", key="model_text", height=360, label_visibility="collapsed",
         help="Model language of spec section 2. Editing this text does not change the form.")
+
+    if st.button("Check model", key="check_model",
+                 help="Read the model text and show what was understood."):
+        show_check_results(parse_model(state.model_text))
+
+
+def show_check_results(model: ParsedModel) -> None:
+    """Show the reactions read from the text (M2 version of "Check model")."""
+    if not model.reactions:
+        st.warning("No reactions found in the model text.")
+        return
+    st.markdown(f"**Reactions** ({len(model.reactions)})")
+    table = pd.DataFrame({
+        "Line": [r.line for r in model.reactions],
+        "Name": [r.name for r in model.reactions],
+        "Reactants": [format_counts(r.reactants) for r in model.reactions],
+        "Products": [format_counts(r.products) for r in model.reactions],
+        "Rate constant": [r.rate_constant for r in model.reactions],
+    })
+    st.dataframe(table, hide_index=True)
+    boundary = ", ".join(model.boundary_species) or "none"
+    st.markdown(f"**Boundary species:** {boundary}")
+    st.info("Initial amounts, rate-constant values, events and error checking "
+            "are added to this check in milestone M3.")

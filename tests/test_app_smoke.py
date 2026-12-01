@@ -12,6 +12,7 @@ from streamlit.testing.v1 import AppTest
 from stochsim.examples import EXAMPLE_MODEL
 
 
+
 def test_app_starts_with_example_model_in_text_box():
     app = AppTest.from_file("../app.py", default_timeout=30).run()
     assert not app.exception
@@ -85,3 +86,15 @@ def test_missing_constant_message_waits_until_generate():
     assert len(app.error) == 0                      # still "typing": no message
     app.button[0].click().run()                     # press Generate
     assert [e.value for e in app.error] == ["Reaction row 1: the rate constant is missing."]
+
+
+
+def test_check_model_shows_reactions_of_example():
+    """M2: the Check model button lists the example model's six reactions."""
+    app = AppTest.from_file("../app.py", default_timeout=30).run()
+    app.button(key="check_model").click().run()
+    assert not app.exception
+    shown = app.dataframe[-1].value
+    assert list(shown["Name"]) == ["J1", "J2", "J3", "J4", "J5", "J6"]
+    assert shown["Reactants"][2] == "{A: 2}"
+    assert any("Boundary species:** X" in m.value for m in app.markdown)

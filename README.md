@@ -26,7 +26,8 @@ pytest.ini                 lets tests import the stochsim package
 stochsim/                  core code, no Streamlit, all testable with pytest
     examples.py            example models quoted from the spec
     form.py                M1   form tables -> model text
-    parser.py              M2-3 model text -> model, all errors    (later)
+    parser.py              M2   model text -> reactions
+                           M3   values, events, all errors          (later)
     model.py               M2-4 model data, stoichiometry,
                                  propensities                      (later)
     gillespie.py           M5, M13, M15  single run, events        (later)
@@ -36,23 +37,25 @@ stochsim/                  core code, no Streamlit, all testable with pytest
     export_sbml.py         M12                                     (later)
     validation.py          M10, M11, M14  tests V1-V5              (later)
 ui/                        Streamlit code, one file per tab
-    model_tab.py           M1   form + text box
+    model_tab.py           M1   form + text box; M2 Check model
     single_run_tab.py      M6                                      (later)
     ensemble_tab.py        M9                                      (later)
     validation_tab.py      M10                                     (later)
     export_tab.py          M11-12                                  (later)
 tests/                     one test file per milestone
     test_m1_form.py
+    test_m2_parser.py
     test_app_smoke.py      the app starts without errors
 validation/
     tellurium_reference.py M11  run locally, writes reference CSV  (later)
 docs/
     specification_v3.md
-    acceptance/M1.md       hand checks for each milestone
+    acceptance/M1.md, M2.md  hand checks for each milestone
 ```
 
 ## Milestone status
 
 | Milestone | Status |
 | --- | --- |
-| M1 Model-entry form | revision 3 (hand-test fixes); awaiting team re-test of part B |
+| M1 Model-entry form | accepted |
+| M2 Parse reactions | code delivered; awaiting team acceptance |

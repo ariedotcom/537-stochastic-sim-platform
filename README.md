@@ -29,7 +29,8 @@ stochsim/                  core code, no Streamlit, all testable with pytest
     parser.py              M2   model text -> reactions
     checker.py             M3   values, events, all errors and warnings
     model.py               M4   stoichiometry matrix, propensities
-    gillespie.py           M5, M13, M15  single run, events        (later)
+    gillespie.py           M5   single run (Gillespie direct method)
+                           M13, M15  events                        (later)
     grid.py                M7   time-grid sampling                 (later)
     ensemble.py            M8   Welford statistics, seeds          (later)
     export_antimony.py     M11                                     (later)
@@ -46,6 +47,7 @@ tests/                     one test file per milestone
     test_m2_parser.py
     test_m3_checker.py
     test_m4_model.py
+    test_m5_gillespie.py
     test_app_smoke.py      the app starts without errors
 validation/
     tellurium_reference.py M11  run locally, writes reference CSV  (later)
@@ -61,4 +63,5 @@ docs/
 | M1 Model-entry form | accepted |
 | M2 Parse reactions | accepted |
 | M3 Parse values, events and errors | accepted |
-| M4 Stoichiometry and propensities | code delivered; awaiting team acceptance |
+| M4 Stoichiometry and propensities | accepted |
+| M5 Single Gillespie run (engine) | code delivered; awaiting team acceptance |

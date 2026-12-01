@@ -9,10 +9,10 @@ How the pieces fit together:
     into the text box. Information flows form -> text only: the form never
     reads the text box, so editing the text cannot change the form.
 
-M2 adds a first version of the "Check model" button, which shows the
-reactions read from the text box. M3 and M4 extend it to the full display of
-spec section 5 (species and initial counts, propensities, stoichiometry
-matrix, warnings and errors). Coming later: file upload (.txt/.ant).
+The "Check model" button (M2, M3) checks the text box and shows either all
+errors, or the species with initial amounts, rate constants, reactions,
+events and any warnings (spec section 5). M4 adds propensities and the
+stoichiometry matrix. Coming later: file upload (.txt/.ant).
 """
 
 from __future__ import annotations
@@ -30,7 +30,8 @@ from stochsim.form import (
     reaction_problems,
     sync_tables,
 )
-from stochsim.parser import ParsedModel, format_counts, parse_model
+from stochsim.checker import CheckedModel, check_model
+from stochsim.parser import format_counts
 
 REACTION_COLUMNS = ["name", "reactants", "products", "rate_constant"]
 SPECIES_COLUMNS = ["name", "amount", "boundary"]
@@ -247,25 +248,63 @@ def render() -> None:
         help="Model language of spec section 2. Editing this text does not change the form.")
 
     if st.button("Check model", key="check_model",
-                 help="Read the model text and show what was understood."):
-        show_check_results(parse_model(state.model_text))
+                 help="Read the model text, check it, and show what was understood."):
+        state.last_check = (state.model_text, check_model(state.model_text))
+    # Keep showing the result until the text is edited.
+    last = state.get("last_check")
+    if last is not None and last[0] == state.model_text:
+        show_check_results(last[1])
 
 
-def show_check_results(model: ParsedModel) -> None:
-    """Show the reactions read from the text (M2 version of "Check model")."""
+def show_check_results(model: CheckedModel) -> None:
+    """Spec section 5: all errors, or the model plus any warnings.
+
+    Propensities and the stoichiometry matrix are added in M4.
+    """
+    if not model.ok:
+        count = len(model.errors)
+        st.error(f"**{count} error{'s' if count > 1 else ''} found.** "
+                 "Fix them and press Check model again.")
+        for problem in model.errors:
+            st.markdown(f"- {problem.message}")
+        return
+
     if not model.reactions:
         st.warning("No reactions found in the model text.")
         return
+    st.success("Model OK.")
+    for problem in model.warnings:
+        st.warning(problem.message)
+
+    st.markdown("**Species**")
+    st.dataframe(pd.DataFrame({
+        "Species": model.species,
+        "Initial amount": [model.initial_amounts[s] for s in model.species],
+        "Boundary": ["yes" if s in model.boundary_species else "" for s in model.species],
+    }), hide_index=True)
+
+    st.markdown("**Rate constants**")
+    st.dataframe(pd.DataFrame({
+        "Rate constant": model.rate_constants,
+        "Value": [repr(model.rate_values[k]) for k in model.rate_constants],
+    }), hide_index=True)
+
     st.markdown(f"**Reactions** ({len(model.reactions)})")
-    table = pd.DataFrame({
+    st.dataframe(pd.DataFrame({
         "Line": [r.line for r in model.reactions],
         "Name": [r.name for r in model.reactions],
         "Reactants": [format_counts(r.reactants) for r in model.reactions],
         "Products": [format_counts(r.products) for r in model.reactions],
         "Rate constant": [r.rate_constant for r in model.reactions],
-    })
-    st.dataframe(table, hide_index=True)
-    boundary = ", ".join(model.boundary_species) or "none"
-    st.markdown(f"**Boundary species:** {boundary}")
-    st.info("Initial amounts, rate-constant values, events and error checking "
-            "are added to this check in milestone M3.")
+    }), hide_index=True)
+
+    if model.events:
+        st.markdown(f"**Events** ({len(model.events)})")
+        st.dataframe(pd.DataFrame({
+            "Line": [e.line for e in model.events],
+            "When": [f"{e.trigger} > {e.threshold:g}" for e in model.events],
+            "Sets": [", ".join(f"{a.target} = {a.symbol if a.symbol else a.value}"
+                               for a in e.assignments) for e in model.events],
+        }), hide_index=True)
+        st.info("Events are checked now but are applied in simulations only "
+                "from milestone M13 on.")

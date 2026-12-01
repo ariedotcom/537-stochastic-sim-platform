@@ -27,7 +27,7 @@ stochsim/                  core code, no Streamlit, all testable with pytest
     examples.py            example models quoted from the spec
     form.py                M1   form tables -> model text
     parser.py              M2   model text -> reactions
-                           M3   values, events, all errors          (later)
+    checker.py             M3   values, events, all errors and warnings
     model.py               M2-4 model data, stoichiometry,
                                  propensities                      (later)
     gillespie.py           M5, M13, M15  single run, events        (later)
@@ -45,12 +45,13 @@ ui/                        Streamlit code, one file per tab
 tests/                     one test file per milestone
     test_m1_form.py
     test_m2_parser.py
+    test_m3_checker.py
     test_app_smoke.py      the app starts without errors
 validation/
     tellurium_reference.py M11  run locally, writes reference CSV  (later)
 docs/
     specification_v3.md
-    acceptance/M1.md, M2.md  hand checks for each milestone
+    acceptance/M1.md ...   hand checks for each milestone
 ```
 
 ## Milestone status
@@ -58,4 +59,5 @@ docs/
 | Milestone | Status |
 | --- | --- |
 | M1 Model-entry form | accepted |
-| M2 Parse reactions | code delivered; awaiting team acceptance |
+| M2 Parse reactions | accepted |
+| M3 Parse values, events and errors | code delivered; awaiting team acceptance |

@@ -89,12 +89,35 @@ def test_missing_constant_message_waits_until_generate():
 
 
 
-def test_check_model_shows_reactions_of_example():
-    """M2: the Check model button lists the example model's six reactions."""
+def test_check_model_shows_example_model():
+    """M2/M3: Check model on the example shows its reactions and species, no errors."""
     app = AppTest.from_file("../app.py", default_timeout=30).run()
     app.button(key="check_model").click().run()
     assert not app.exception
-    shown = app.dataframe[-1].value
-    assert list(shown["Name"]) == ["J1", "J2", "J3", "J4", "J5", "J6"]
-    assert shown["Reactants"][2] == "{A: 2}"
-    assert any("Boundary species:** X" in m.value for m in app.markdown)
+    assert len(app.error) == 0 and len(app.success) == 1
+    tables = {tuple(t.value.columns)[0]: t.value for t in app.dataframe}
+    assert list(tables["Species"]["Initial amount"]) == [100, 50, 0, 0, 10]
+    assert list(tables["Line"]["Name"]) == ["J1", "J2", "J3", "J4", "J5", "J6"]
+
+
+def test_check_model_lists_all_errors():
+    """M3 Input B: four errors, each shown."""
+    app = AppTest.from_file("../app.py", default_timeout=30).run()
+    app.text_area[0].set_value(
+        "J1: A + B -> C; k1\nJ1: C -> A; A\nA = 10\nA = 5\nB = 0\nk1 = 1").run()
+    app.button(key="check_model").click().run()
+    assert not app.exception
+    assert "4 errors found" in app.error[0].value
+    shown = [m.value for m in app.markdown if m.value.startswith("- ")]
+    assert shown == ["- Duplicate reaction name J1 (line 2)",
+                     "- A is used as both a species and a rate constant (line 2)",
+                     "- A is given a value twice (line 4)",
+                     "- Missing value for C"]
+
+
+def test_check_result_disappears_when_text_is_edited():
+    app = AppTest.from_file("../app.py", default_timeout=30).run()
+    app.button(key="check_model").click().run()
+    assert len(app.success) == 1
+    app.text_area[0].set_value("J1: -> A; k1").run()
+    assert len(app.success) == 0 and len(app.error) == 0

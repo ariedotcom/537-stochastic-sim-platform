@@ -39,7 +39,8 @@ stochsim/                  core code, no Streamlit, all testable with pytest
     validation.py          M10, M11, M14  tests V1-V5              (later)
     seeds.py               M6   seed box: read or generate a seed
     csv_output.py          M6   single-run CSV; ensemble CSV in M8-9
-    plots.py               M6   step plot; ensemble plots in M9
+    plots.py               M6   step plot (long runs thinned for display);
+                                 ensemble plots in M9
 ui/                        Streamlit code, one file per tab
     model_tab.py           M1   form + text box; M2-4 Check model
     single_run_tab.py      M6   end time, seed, Run, step plot, CSV
@@ -54,6 +55,7 @@ tests/                     one test file per milestone
     test_m5_gillespie.py
     test_m6_single_run.py
     test_firing_cap.py
+    test_plot_thinning.py
     test_app_smoke.py      the app starts without errors
 validation/
     tellurium_reference.py M11  run locally, writes reference CSV  (later)

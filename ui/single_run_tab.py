@@ -20,7 +20,7 @@ from stochsim.examples import EXAMPLE_MODEL
 from stochsim import gillespie
 from stochsim.gillespie import single_run
 from stochsim.model import compile_model
-from stochsim.plots import step_plot
+from stochsim.plots import PLOT_ROW_LIMIT, is_thinned, step_plot
 from stochsim.seeds import new_seed, read_seed
 
 DEFAULT_T_END = 100.0
@@ -127,6 +127,12 @@ def _show(result: dict) -> None:
     if chosen:
         st.plotly_chart(step_plot(run, chosen, result["t_end"]),
                         key="single_plot", width="stretch")
+        if is_thinned(run):
+            st.caption(
+                f"This run has {len(run.times):,} rows, more than "
+                f"{PLOT_ROW_LIMIT:,}, so the plot is drawn from a thinned set of "
+                "points that keeps every peak and dip. It looks the same at full "
+                "size; zooming in far shows the thinned line. The CSV has every row.")
     else:
         st.info("Choose at least one species to plot.")
 

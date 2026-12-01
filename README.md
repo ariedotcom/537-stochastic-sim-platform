@@ -32,7 +32,7 @@ stochsim/                  core code, no Streamlit, all testable with pytest
     gillespie.py           M5   single run (Gillespie direct method)
                            M6   firing cap: 1,000,000 per run (team decision)
                            M13, M15  events                        (later)
-    grid.py                M7   time-grid sampling                 (later)
+    grid.py                M7   time-grid sampling
     ensemble.py            M8   Welford statistics, seeds          (later)
     export_antimony.py     M11                                     (later)
     export_sbml.py         M12                                     (later)
@@ -56,6 +56,7 @@ tests/                     one test file per milestone
     test_m6_single_run.py
     test_firing_cap.py
     test_plot_thinning.py
+    test_m7_grid.py
     test_app_smoke.py      the app starts without errors
 validation/
     tellurium_reference.py M11  run locally, writes reference CSV  (later)
@@ -73,4 +74,5 @@ docs/
 | M3 Parse values, events and errors | accepted |
 | M4 Stoichiometry and propensities | accepted |
 | M5 Single Gillespie run (engine) | accepted |
-| M6 Step plot and CSV | code delivered; awaiting team acceptance |
+| M6 Step plot and CSV | accepted |
+| M7 Grid sampling | code delivered; awaiting team acceptance |

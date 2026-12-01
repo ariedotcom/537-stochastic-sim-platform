@@ -11,8 +11,9 @@ How the pieces fit together:
 
 The "Check model" button (M2, M3) checks the text box and shows either all
 errors, or the species with initial amounts, rate constants, reactions,
-events and any warnings (spec section 5). M4 adds propensities and the
-stoichiometry matrix. Coming later: file upload (.txt/.ant).
+events and any warnings (spec section 5). From M4 the reactions table also
+shows each propensity, and the stoichiometry matrix is shown.
+Coming later: file upload (.txt/.ant).
 """
 
 from __future__ import annotations
@@ -26,11 +27,13 @@ from stochsim.form import (
     RateConstantRow,
     ReactionRow,
     SpeciesRow,
+    format_rate_constant,
     generate_model_text,
     reaction_problems,
     sync_tables,
 )
 from stochsim.checker import CheckedModel, check_model
+from stochsim.model import compile_model, propensities, propensity_formula
 from stochsim.parser import format_counts
 
 REACTION_COLUMNS = ["name", "reactants", "products", "rate_constant"]
@@ -257,10 +260,7 @@ def render() -> None:
 
 
 def show_check_results(model: CheckedModel) -> None:
-    """Spec section 5: all errors, or the model plus any warnings.
-
-    Propensities and the stoichiometry matrix are added in M4.
-    """
+    """Spec section 5: all errors, or the model plus any warnings."""
     if not model.ok:
         count = len(model.errors)
         st.error(f"**{count} error{'s' if count > 1 else ''} found.** "
@@ -286,9 +286,13 @@ def show_check_results(model: CheckedModel) -> None:
     st.markdown("**Rate constants**")
     st.dataframe(pd.DataFrame({
         "Rate constant": model.rate_constants,
-        "Value": [repr(model.rate_values[k]) for k in model.rate_constants],
+        # Same number style as the form's generated text, e.g. 2, 0.001, 1e-05.
+        "Value": [format_rate_constant(repr(model.rate_values[k]))
+                  for k in model.rate_constants],
     }), hide_index=True)
 
+    compiled = compile_model(model)
+    a0 = propensities(compiled, compiled.x0)
     st.markdown(f"**Reactions** ({len(model.reactions)})")
     st.dataframe(pd.DataFrame({
         "Line": [r.line for r in model.reactions],
@@ -296,7 +300,16 @@ def show_check_results(model: CheckedModel) -> None:
         "Reactants": [format_counts(r.reactants) for r in model.reactions],
         "Products": [format_counts(r.products) for r in model.reactions],
         "Rate constant": [r.rate_constant for r in model.reactions],
+        "Propensity": [propensity_formula(compiled, j) for j in range(len(a0))],
+        "Propensity at t = 0": [f"{value:.6g}" for value in a0],
     }), hide_index=True)
+
+    st.markdown("**Stoichiometry matrix** (change in each species when a reaction fires)")
+    matrix = pd.DataFrame(compiled.stoichiometry, index=compiled.species,
+                          columns=compiled.reaction_names)
+    st.dataframe(matrix)
+    if compiled.boundary.any():
+        st.caption("Rows of boundary species are zero: their counts never change.")
 
     if model.events:
         st.markdown(f"**Events** ({len(model.events)})")

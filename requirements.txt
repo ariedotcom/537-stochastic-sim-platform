@@ -2,4 +2,5 @@
 # committed code actually uses. Allowed libraries: spec section 7.
 streamlit>=1.50   # tested with 1.67
 pandas>=2.0
+numpy>=1.26
 pytest>=7.0

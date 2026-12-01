@@ -121,3 +121,19 @@ def test_check_result_disappears_when_text_is_edited():
     assert len(app.success) == 1
     app.text_area[0].set_value("J1: -> A; k1").run()
     assert len(app.success) == 0 and len(app.error) == 0
+
+
+
+def test_check_model_shows_propensities_and_stoichiometry():
+    """M4: the reactions table shows propensities; the matrix is shown."""
+    app = AppTest.from_file("../app.py", default_timeout=30).run()
+    app.button(key="check_model").click().run()
+    assert not app.exception
+    tables = {tuple(t.value.columns)[0]: t.value for t in app.dataframe}
+    reactions = tables["Line"]
+    assert list(reactions["Propensity"]) == [
+        "k1*A*B", "k2*C", "k3*A*(A-1)/2", "k4", "k5*D", "k6*X"]
+    assert list(reactions["Propensity at t = 0"]) == ["5", "0", "2.475", "2", "0", "2"]
+    matrix = tables["J1"]
+    assert list(matrix.index) == ["A", "B", "C", "D", "X"]
+    assert matrix.loc["X"].tolist() == [0, 0, 0, 0, 0, 0]

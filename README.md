@@ -11,7 +11,8 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Run the tests with `pytest` (from the repository's top folder).
+Run the tests with `pytest` (from the repository's top folder). The slower
+many-seed hand checks are in `checks/` (see `docs/acceptance/`).
 
 ## Repository layout
 
@@ -33,12 +34,12 @@ stochsim/                  core code, no Streamlit, all testable with pytest
                            M6   firing cap: 1,000,000 per run (team decision)
                            M13, M15  events                        (later)
     grid.py                M7   time-grid sampling
-    ensemble.py            M8   Welford statistics, seeds          (later)
+    ensemble.py            M8   N runs, Welford mean and SD, seeds
     export_antimony.py     M11                                     (later)
     export_sbml.py         M12                                     (later)
     validation.py          M10, M11, M14  tests V1-V5              (later)
     seeds.py               M6   seed box: read or generate a seed
-    csv_output.py          M6   single-run CSV; ensemble CSV in M8-9
+    csv_output.py          M6   single-run CSV; M8 ensemble CSV
     plots.py               M6   step plot (long runs thinned for display);
                                  ensemble plots in M9
 ui/                        Streamlit code, one file per tab
@@ -57,7 +58,11 @@ tests/                     one test file per milestone
     test_firing_cap.py
     test_plot_thinning.py
     test_m7_grid.py
+    test_m8_ensemble.py
     test_app_smoke.py      the app starts without errors
+checks/
+    seed_study.py          hand checks: statistical tests over many seeds
+                           (python checks/seed_study.py m5 / m8)
 validation/
     tellurium_reference.py M11  run locally, writes reference CSV  (later)
 docs/
@@ -75,4 +80,5 @@ docs/
 | M4 Stoichiometry and propensities | accepted |
 | M5 Single Gillespie run (engine) | accepted |
 | M6 Step plot and CSV | accepted |
-| M7 Grid sampling | code delivered; awaiting team acceptance |
+| M7 Grid sampling | accepted |
+| M8 Ensemble statistics and seeds | code delivered; awaiting team acceptance |

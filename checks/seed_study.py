@@ -10,9 +10,10 @@ Run from the repository's top folder:
     python checks/seed_study.py m5          # about 1 minute
     python checks/seed_study.py m8          # about 5 minutes
     python checks/seed_study.py m8 --seeds 10    # quicker, fewer seeds
+    python checks/seed_study.py v1          # about 8 minutes
 
 With the default number of seeds, the output must match the tables in
-docs/acceptance/M5.md and M8.md exactly (same code, same seeds, same
+docs/acceptance/M5.md, M8.md and M10.md exactly (same code, same seeds, same
 numbers). With a different number of seeds, the numbers change but should
 still look right (see the notes printed at the end).
 """
@@ -97,7 +98,36 @@ def m8(n_seeds: int) -> None:
           "correlated, so one unlucky stretch moves many points together.")
 
 
-STUDIES = {"m5": (m5, 300), "m8": (m8, 40)}
+def v1(n_seeds: int) -> None:
+    """V1 (M10): mean and variance/mean of final A against Poisson(100)."""
+    from stochsim.validation import V1_MEAN_LIMIT, V1_RATIO_LIMIT, run_v1
+    means, ratios, passed = [], [], 0
+    for seed in range(n_seeds):
+        result = run_v1(seed=500 + seed)
+        means.append(result.mean)
+        ratios.append(result.ratio)
+        passed += result.passed
+        print(f"  seed {seed + 1} of {n_seeds} done", end="\r", flush=True)
+    means, ratios = np.array(means), np.array(ratios)
+
+    print(f"V1 seed study: {n_seeds} seeds, 1,000 runs each" + " " * 10)
+    print("| Statistic | Average | Theory | Spread (SD) | Theory | Seeds within limit |")
+    print("| --- | --- | --- | --- | --- | --- |")
+    print(f"| mean of final A | {means.mean():.3f} | 100 | {means.std(ddof=1):.3f} | "
+          f"{np.sqrt(100 / 1000):.3f} | "
+          f"{np.sum(np.abs(means - 100) < V1_MEAN_LIMIT)} of {n_seeds} |")
+    print(f"| variance / mean | {ratios.mean():.4f} | 1 | {ratios.std(ddof=1):.4f} | "
+          f"{np.sqrt(2 / 999):.4f} | "
+          f"{np.sum(np.abs(ratios - 1) < V1_RATIO_LIMIT)} of {n_seeds} |")
+    print(f"\nV1 passed for {passed} of {n_seeds} seeds.")
+    print("\nLooks right if: both averages are close to theory and nearly every seed "
+          "passes (each limit is about 3 standard errors). The spreads should be in "
+          "the right range, but a spread estimated from only 10 seeds is rough: it is "
+          "itself uncertain by about a quarter, so 0.023 against 0.045 can happen by "
+          "chance (see docs/acceptance/M10.md).")
+
+
+STUDIES = {"m5": (m5, 300), "m8": (m8, 40), "v1": (v1, 10)}
 
 
 def main() -> None:

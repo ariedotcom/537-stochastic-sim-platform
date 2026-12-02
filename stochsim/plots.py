@@ -158,3 +158,43 @@ def ensemble_plot(result, species: list[str], overlay_runs: int = 0) -> go.Figur
         margin=dict(l=10, r=10, t=30, b=10))
     figure.update_xaxes(range=[0, float(grid[-1])])
     return figure
+
+
+def v1_histogram(result) -> go.Figure:
+    """V1 (spec section 6): histogram of final A, with the Poisson(100)
+    distribution overlaid, scaled to the number of runs."""
+    from stochsim.validation import V1_POISSON_MEAN, poisson_pmf
+
+    values = result.final_a.astype(int)
+    low, high = int(values.min()), int(values.max())
+    k = np.arange(min(low, 60), max(high, 140) + 1)
+    counts = np.array([(values == x).sum() for x in k])
+    expected = len(values) * poisson_pmf(k, V1_POISSON_MEAN)
+
+    figure = go.Figure()
+    figure.add_trace(go.Bar(x=k, y=counts, name=f"Simulated ({len(values):,} runs)",
+                            marker_color="rgba(99,110,250,0.6)"))
+    figure.add_trace(go.Scatter(x=k, y=expected, name="Poisson(100), expected",
+                                mode="lines", line=dict(color="black", width=2)))
+    figure.update_layout(
+        xaxis_title="Final A (at t = 200)", yaxis_title="Number of runs",
+        bargap=0, margin=dict(l=10, r=10, t=30, b=10),
+        legend=dict(yanchor="top", y=0.99, xanchor="right", x=0.99))
+    return figure
+
+
+def v3_plot(result) -> go.Figure:
+    """V3: species A in the three single runs. The two seed-42 runs should
+    lie exactly on top of each other; seed 43 should differ."""
+    styles = [dict(color="rgb(99,110,250)", width=4),
+              dict(color="rgb(239,85,59)", width=1.5, dash="dash"),
+              dict(color="rgba(0,160,120,0.8)", width=1.5)]
+    names = ["Seed 42 (first run)", "Seed 42 (second run)", "Seed 43"]
+    figure = go.Figure()
+    for run, style, name in zip(result.runs, styles, names):
+        a = run.species.index("A")
+        figure.add_trace(go.Scatter(x=run.times, y=run.counts[:, a], name=name,
+                                    mode="lines", line_shape="hv", line=style))
+    figure.update_layout(xaxis_title="Time", yaxis_title="A (molecule count)",
+                         margin=dict(l=10, r=10, t=30, b=10))
+    return figure

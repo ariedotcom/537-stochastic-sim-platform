@@ -1,0 +1,138 @@
+"""M10 tests: validation tests V1 and V3 (spec section 9, M10; section 6).
+
+The first two tests are the M10 acceptance test: V1 and V3 both PASS.
+V1 takes about 45 seconds; it is run once and shared.
+Run with:  pytest tests/test_m10_validation.py -v
+"""
+
+import math
+
+import numpy as np
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from stochsim import validation as v
+from stochsim.csv_output import run_to_csv
+from stochsim.examples import EXAMPLE_MODEL
+from stochsim.gillespie import single_run
+from stochsim.plots import v1_histogram, v3_plot
+
+
+@pytest.fixture(scope="module")
+def v1():
+    return v.run_v1()
+
+
+@pytest.fixture(scope="module")
+def v3():
+    return v.run_v3()
+
+
+# ---- M10 acceptance -----------------------------------------------------------------
+
+def test_v1_passes(v1):
+    assert v1.mean_ok and v1.ratio_ok and v1.passed
+    assert len(v1.final_a) == 1000 and v1.seed == v.V1_SEED
+
+
+def test_v3_passes(v3):
+    assert v3.single_same and v3.single_different
+    assert v3.ensemble_same and v3.ensemble_different and v3.passed
+
+
+# ---- V1 details ------------------------------------------------------------------------
+
+def test_v1_limits_are_those_of_spec_section_6():
+    assert v.V1_RATIO_LIMIT == pytest.approx(3 * math.sqrt(2 / 999))
+    assert round(v.V1_RATIO_LIMIT, 2) == 0.13
+    assert v.V1_MEAN_LIMIT == 0.95
+    assert v.V1_RUNS == 1000 and v.V1_T_END == 200.0
+
+
+def test_v1_statistics_are_computed_correctly(v1):
+    assert v1.mean == pytest.approx(np.mean(v1.final_a))
+    assert v1.variance == pytest.approx(np.var(v1.final_a, ddof=1))
+    assert v1.ratio == pytest.approx(v1.variance / v1.mean)
+    assert np.all(v1.final_a == np.round(v1.final_a)) and v1.final_a.min() >= 0
+
+
+def test_v1_judges_true_poisson_data_as_pass():
+    data = np.random.default_rng(5).poisson(100, size=1000)
+    assert v.judge_v1(data, seed=0).passed
+
+
+def test_v1_fails_when_spread_is_too_wide():
+    # Mean 100 but variance about 200 (twice Poisson): variance/mean ≈ 2.
+    data = np.random.default_rng(5).normal(100, math.sqrt(200), size=1000).round()
+    result = v.judge_v1(data, seed=0)
+    assert result.mean_ok and not result.ratio_ok and not result.passed
+
+
+def test_v1_fails_when_mean_is_shifted():
+    # Poisson with mean 102: variance/mean ≈ 1, but the mean is off by about 6 SE.
+    data = np.random.default_rng(5).poisson(102, size=1000)
+    result = v.judge_v1(data, seed=0)
+    assert result.ratio_ok and not result.mean_ok and not result.passed
+
+
+def test_poisson_pmf():
+    k = np.arange(0, 301)
+    p = v.poisson_pmf(k, 100.0)
+    assert p.sum() == pytest.approx(1.0, abs=1e-12)
+    assert p[100] == pytest.approx(math.exp(-100) * 100**100 / math.factorial(100))
+    assert (k * p).sum() == pytest.approx(100.0)
+
+
+def test_v1_histogram_counts_every_run_and_overlays_poisson(v1):
+    bars, curve = v1_histogram(v1).data
+    assert sum(bars.y) == 1000
+    assert curve.name.startswith("Poisson(100)")
+    assert sum(curve.y) == pytest.approx(1000, rel=0.001)   # covers almost all of Poisson(100)
+
+
+# ---- V3 details ------------------------------------------------------------------------
+
+def test_v3_seeds_and_fingerprints(v3):
+    assert [c.seed for c in v3.single] == [42, 42, 43]
+    assert v3.single[0].sha256 == v3.single[1].sha256 != v3.single[2].sha256
+    assert v3.ensemble[0].sha256 == v3.ensemble[1].sha256 != v3.ensemble[2].sha256
+
+
+def test_v3_single_run_is_the_one_a_user_gets(v3):
+    # The seed-42 single run is exactly what the Single run tab produces.
+    from stochsim.validation import compiled
+    user_csv = run_to_csv(single_run(compiled(EXAMPLE_MODEL), v.V3_T_END, 42))
+    assert v3.single[0].size == len(user_csv.encode())
+
+
+def test_v3_figure_two_seed_42_lines_coincide(v3):
+    first, second, other = v3_plot(v3).data
+    assert list(first.x) == list(second.x) and list(first.y) == list(second.y)
+    assert list(first.y) != list(other.y)
+
+
+# ---- The Validation tab ---------------------------------------------------------------
+
+def test_tab_v3_button_shows_pass():
+    app = AppTest.from_file("../app.py", default_timeout=60).run()
+    app.button(key="val_v3").click().run()
+    assert not app.exception
+    assert any(s.value.startswith("**PASS**") for s in app.success)
+
+
+def test_tab_v1_button_shows_result(monkeypatch):
+    # 50 runs instead of 1,000 keeps this quick; only the display is tested here.
+    monkeypatch.setattr(v, "V1_RUNS", 50)
+    app = AppTest.from_file("../app.py", default_timeout=60).run()
+    app.button(key="val_v1").click().run()
+    assert not app.exception
+    result, seconds = app.session_state["val_v1_result"]
+    assert len(result.final_a) == 50
+    banners = [e.value for e in app.success] + [e.value for e in app.error]
+    assert any("variance/mean" in b for b in banners)
+
+
+def test_tab_v2_v4_v5_buttons_are_disabled_until_later_milestones():
+    app = AppTest.from_file("../app.py", default_timeout=60).run()
+    for key in ("val_v2", "val_v4", "val_v5"):
+        assert app.button(key=key).disabled

@@ -14,14 +14,13 @@ from __future__ import annotations
 
 import streamlit as st
 
-from stochsim.checker import check_model
 from stochsim.csv_output import run_to_csv
 from stochsim.examples import EXAMPLE_MODEL
 from stochsim import gillespie
 from stochsim.gillespie import single_run
 from stochsim.model import compile_model
 from stochsim.plots import PLOT_ROW_LIMIT, is_thinned, step_plot
-from stochsim.seeds import new_seed, read_seed
+from ui.run_helpers import runnable_model, seed_or_none, show_model_notes
 
 DEFAULT_T_END = 100.0
 
@@ -55,26 +54,13 @@ def _run(model_text: str, t_end: float, seed_text: str) -> None:
     state = st.session_state
     state.single_result = None
 
-    try:
-        seed = read_seed(seed_text)
-    except ValueError as problem:
-        st.error(str(problem))
+    seed_ok, seed = seed_or_none(seed_text)
+    if not seed_ok:
+        return
+    checked = runnable_model(model_text)
+    if checked is None:
         return
 
-    checked = check_model(model_text)
-    if not checked.ok:
-        count = len(checked.errors)
-        st.error(f"**The model has {count} error{'s' if count > 1 else ''}.** "
-                 "Fix them in the Model tab (Check model shows them too).")
-        for problem in checked.errors:
-            st.markdown(f"- {problem.message}")
-        return
-    if not checked.reactions:
-        st.warning("The model has no reactions, so there is nothing to simulate.")
-        return
-
-    if seed is None:
-        seed = new_seed()
     run = single_run(compile_model(checked), t_end, seed)
     # Each run gets a new number, used in the multiselect's key: a new model
     # may have different species, and an old selection must not carry over.
@@ -98,12 +84,7 @@ def _show(result: dict) -> None:
     if result["model_text"] != state.get("model_text"):
         st.info("The model text has changed since this run. Press Run to "
                 "simulate the current model.")
-    if result["has_events"]:
-        # Spec section 9, M3: shown until events are applied (M13).
-        st.warning("This model has events. Events are not applied yet "
-                   "(they are added in milestone M13), so this run ignores them.")
-    for message in result["warnings"]:
-        st.warning(message)
+    show_model_notes(result["has_events"], result["warnings"])
 
     firings = len(run.times) - 1
     seed_note = (f"Seed used: **{result['seed']}** (enter it in the Seed box to "

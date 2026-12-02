@@ -1,10 +1,11 @@
-"""Plotly figures (spec section 5). Single-run step plot (M6); ensemble
-plots are added in M9."""
+"""Plotly figures (spec section 5): single-run step plot (M6) and ensemble
+mean ± SD band plot with optional overlays (M9)."""
 
 from __future__ import annotations
 
 import numpy as np
 import plotly.graph_objects as go
+from plotly.colors import hex_to_rgb, qualitative
 
 from stochsim.gillespie import Run
 
@@ -15,6 +16,28 @@ from stochsim.gillespie import Run
 # most, so they are never thinned. The CSV always has every row.
 PLOT_ROW_LIMIT = 20_000
 PLOT_SLICES = 5_000
+
+# Overlay thinning (team decision, M9). With a fine grid, 100 overlay runs of
+# 5 species are 5 million points, which took 2 minutes to draw and then
+# crashed the browser; even 500,000 points crashed it. So all overlay lines
+# together get a budget of OVERLAY_POINT_BUDGET points, shared equally.
+# A line longer than its share is thinned (keeping each slice's first,
+# lowest, highest and last value). Mean lines and SD bands always use every
+# grid point. Measured: 500 overlay lines of 101 points (50,000 in all) draw
+# in about 5 s.
+OVERLAY_POINT_BUDGET = 100_000
+
+
+def overlay_points_per_line(result, n_species: int, overlay_runs: int) -> int:
+    """How many points each overlay line may have within the budget."""
+    lines = max(1, n_species * min(overlay_runs, len(result.overlays)))
+    return max(4, OVERLAY_POINT_BUDGET // lines)
+
+
+def overlays_thinned(result, n_species: int, overlay_runs: int) -> bool:
+    """True if ensemble_plot draws thinned overlay lines for these choices."""
+    return overlay_runs > 0 and len(result.grid) > overlay_points_per_line(
+        result, n_species, overlay_runs)
 
 
 def is_thinned(run: Run) -> bool:
@@ -83,4 +106,55 @@ def step_plot(run: Run, species: list[str], t_end: float) -> go.Figure:
     if run.stopped_at_cap:
         figure.add_vline(x=float(run.times[-1]), line_dash="dash",
                          annotation_text="run stopped (firing limit)")
+    return figure
+
+
+def ensemble_plot(result, species: list[str], overlay_runs: int = 0) -> go.Figure:
+    """Mean of each chosen species with a shaded ±1 SD band (spec section 5).
+
+    overlay_runs > 0 also draws that many individual runs (the first ones
+    kept, at most 100) as thin steps in the species' colour, underneath
+    (thinned for display if they would exceed OVERLAY_POINT_BUDGET points).
+    Hovering over a mean line shows the mean and SD at that grid time.
+    The band is drawn exactly as mean − SD to mean + SD, so for small counts
+    its lower edge can go below 0.
+    """
+    colours = qualitative.Plotly
+    grid = result.grid
+    overlay_runs = min(overlay_runs, len(result.overlays))
+    thin = overlays_thinned(result, len(species), overlay_runs)
+    slices = overlay_points_per_line(result, len(species), overlay_runs) // 4
+    figure = go.Figure()
+    for i, name in enumerate(species):
+        s = result.species.index(name)
+        colour = colours[i % len(colours)]
+        r, g, b = hex_to_rgb(colour)
+        mean, sd = result.mean[:, s], result.sd[:, s]
+
+        for k in range(overlay_runs):
+            x, y = grid, result.overlays[k, :, s]
+            if thin:
+                rows = thin_steps(x, y, slices)
+                x, y = x[rows], y[rows]
+            figure.add_trace(go.Scatter(
+                x=x, y=y, mode="lines", line_shape="hv",
+                line=dict(color=f"rgba({r},{g},{b},0.35)", width=0.8),
+                legendgroup=name, showlegend=False, hoverinfo="skip"))
+        # Band: an invisible upper edge, then the lower edge filled up to it.
+        figure.add_trace(go.Scatter(
+            x=grid, y=mean + sd, mode="lines", line=dict(width=0),
+            legendgroup=name, showlegend=False, hoverinfo="skip"))
+        figure.add_trace(go.Scatter(
+            x=grid, y=mean - sd, mode="lines", line=dict(width=0),
+            fill="tonexty", fillcolor=f"rgba({r},{g},{b},0.2)",
+            legendgroup=name, showlegend=False, hoverinfo="skip"))
+        figure.add_trace(go.Scatter(
+            x=grid, y=mean, mode="lines", name=name, legendgroup=name,
+            line=dict(color=colour, width=2), customdata=sd,
+            hovertemplate=f"{name}: mean %{{y:.4g}}, SD %{{customdata:.4g}}<extra></extra>"))
+    figure.update_layout(
+        xaxis_title="Time", yaxis_title="Molecule count (mean ± 1 SD)",
+        legend_title="Species", hovermode="x unified",
+        margin=dict(l=10, r=10, t=30, b=10))
+    figure.update_xaxes(range=[0, float(grid[-1])])
     return figure

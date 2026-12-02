@@ -15,6 +15,8 @@ How an ensemble is run
   4. Kept as well: every run's final state (for the V1 histogram) and the
      first min(N, 100) gridded runs (for overlays in the plot, M9).
 
+The grid may have at most GRID_POINT_LIMIT points (team decision, M9).
+
 If any run stops at the firing cap (team decision, M6), the ensemble stops
 with EnsembleStopped: its state after the stop is unknown, so a mean or SD
 that included it would be silently wrong.
@@ -31,6 +33,12 @@ from stochsim.grid import grid_values, time_grid
 from stochsim.model import CompiledModel
 
 OVERLAY_RUNS = 100   # gridded runs kept for overlays (spec section 4)
+
+# Most grid points an ensemble may have (team decision, M9). Without a limit,
+# a small dt with a long end time (e.g. dt = 0.0001 to t = 100) would need
+# gigabytes just for the kept overlay runs. At the limit the overlays take
+# about 40 MB for 5 species. The validation tests use 101 to 401 points.
+GRID_POINT_LIMIT = 10_001
 
 
 class EnsembleStopped(Exception):
@@ -93,6 +101,12 @@ def run_ensemble(model: CompiledModel, n_runs: int, t_end: float, dt: float,
         raise ValueError("An ensemble needs at least 2 runs (N ≥ 2), because the "
                          "standard deviation divides by N − 1.")
     grid = time_grid(t_end, dt)
+    if len(grid) > GRID_POINT_LIMIT:
+        raise ValueError(
+            f"Δt is too small for this end time: the time grid would have "
+            f"{len(grid):,} points, and the limit is {GRID_POINT_LIMIT:,}. "
+            f"Use Δt ≥ {t_end / (GRID_POINT_LIMIT - 1):.6g} (end time / "
+            f"{GRID_POINT_LIMIT - 1:,}).")
     n_species = len(model.species)
 
     stats = Welford((len(grid), n_species))

@@ -34,18 +34,20 @@ stochsim/                  core code, no Streamlit, all testable with pytest
                            M6   firing cap: 1,000,000 per run (team decision)
                            M13, M15  events                        (later)
     grid.py                M7   time-grid sampling
-    ensemble.py            M8   N runs, Welford mean and SD, seeds
+    ensemble.py            M8   N runs, Welford mean and SD, seeds;
+                                 M9 grid limit 10,001 points (team decision)
     export_antimony.py     M11                                     (later)
     export_sbml.py         M12                                     (later)
     validation.py          M10, M11, M14  tests V1-V5              (later)
     seeds.py               M6   seed box: read or generate a seed
     csv_output.py          M6   single-run CSV; M8 ensemble CSV
     plots.py               M6   step plot (long runs thinned for display);
-                                 ensemble plots in M9
+                                 M9 ensemble mean ± SD band plot, overlays
 ui/                        Streamlit code, one file per tab
     model_tab.py           M1   form + text box; M2-4 Check model
     single_run_tab.py      M6   end time, seed, Run, step plot, CSV
-    ensemble_tab.py        M9                                      (later)
+    ensemble_tab.py        M9   N, Δt, end time, seed, progress bar, plot, CSV
+    run_helpers.py         M9   seed and model checks shared by both run tabs
     validation_tab.py      M10                                     (later)
     export_tab.py          M11-12                                  (later)
 tests/                     one test file per milestone
@@ -59,6 +61,7 @@ tests/                     one test file per milestone
     test_plot_thinning.py
     test_m7_grid.py
     test_m8_ensemble.py
+    test_m9_ensemble_tab.py
     test_app_smoke.py      the app starts without errors
 checks/
     seed_study.py          hand checks: statistical tests over many seeds
@@ -81,4 +84,5 @@ docs/
 | M5 Single Gillespie run (engine) | accepted |
 | M6 Step plot and CSV | accepted |
 | M7 Grid sampling | accepted |
-| M8 Ensemble statistics and seeds | code delivered; awaiting team acceptance |
+| M8 Ensemble statistics and seeds | accepted |
+| M9 Ensemble interface | code delivered; awaiting team acceptance |

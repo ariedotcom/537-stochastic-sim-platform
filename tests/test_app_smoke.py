@@ -12,6 +12,12 @@ from streamlit.testing.v1 import AppTest
 from stochsim.examples import EXAMPLE_MODEL
 
 
+def model_ok_boxes(app):
+    """Green "Model OK." boxes from Check model. Other tabs (e.g. the Export
+    tab's SBML report) show green boxes too, so count only these."""
+    return sum("Model OK." in s.value for s in app.success)
+
+
 
 def test_app_starts_with_example_model_in_text_box():
     app = AppTest.from_file("../app.py", default_timeout=30).run()
@@ -94,7 +100,7 @@ def test_check_model_shows_example_model():
     app = AppTest.from_file("../app.py", default_timeout=30).run()
     app.button(key="check_model").click().run()
     assert not app.exception
-    assert len(app.error) == 0 and len(app.success) == 1
+    assert len(app.error) == 0 and model_ok_boxes(app) == 1
     tables = {tuple(t.value.columns)[0]: t.value for t in app.dataframe}
     assert list(tables["Species"]["Initial amount"]) == [100, 50, 0, 0, 10]
     assert list(tables["Line"]["Name"]) == ["J1", "J2", "J3", "J4", "J5", "J6"]
@@ -118,9 +124,9 @@ def test_check_model_lists_all_errors():
 def test_check_result_disappears_when_text_is_edited():
     app = AppTest.from_file("../app.py", default_timeout=30).run()
     app.button(key="check_model").click().run()
-    assert len(app.success) == 1
+    assert model_ok_boxes(app) == 1
     app.text_area[0].set_value("J1: -> A; k1").run()
-    assert len(app.success) == 0 and len(app.error) == 0
+    assert model_ok_boxes(app) == 0 and len(app.error) == 0
 
 
 

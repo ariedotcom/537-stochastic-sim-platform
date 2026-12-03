@@ -37,7 +37,7 @@ stochsim/                  core code, no Streamlit, all testable with pytest
     ensemble.py            M8   N runs, Welford mean and SD, seeds;
                                  M9 grid limit 10,001 points (team decision)
     export_antimony.py     M11  Antimony export
-    export_sbml.py         M12                                     (later)
+    export_sbml.py         M12  SBML Level 3 Version 2 export, libsbml check
     validation.py          M10  tests V1 and V3; M11 V2 and the agreement criterion
                            M14  V4, V5                             (later)
     seeds.py               M6   seed box: read or generate a seed
@@ -50,7 +50,7 @@ ui/                        Streamlit code, one file per tab
     ensemble_tab.py        M9   N, Δt, end time, seed, progress bar, plot, CSV
     run_helpers.py         M9   seed and model checks shared by both run tabs
     validation_tab.py      M10  one button per test; V1, V3; M11 V2
-    export_tab.py          M11  Antimony download; SBML in M12
+    export_tab.py          M11  Antimony download; M12 SBML and its report
 tests/                     one test file per milestone
     test_m1_form.py
     test_m2_parser.py
@@ -65,6 +65,7 @@ tests/                     one test file per milestone
     test_m9_ensemble_tab.py
     test_m10_validation.py
     test_m11_export_v2.py
+    test_m12_sbml.py
     test_app_smoke.py      the app starts without errors
 checks/
     seed_study.py          hand checks: statistical tests over many seeds
@@ -90,4 +91,5 @@ docs/
 | M8 Ensemble statistics and seeds | accepted |
 | M9 Ensemble interface | accepted |
 | M10 V1 and V3 from the Validation tab | accepted |
-| M11 Antimony export and V2 | code delivered (V2 pass marks recalibrated, team decision); awaiting team acceptance |
+| M11 Antimony export and V2 | accepted (V2 pass marks recalibrated, team decision) |
+| M12 SBML export | code delivered; awaiting team acceptance |

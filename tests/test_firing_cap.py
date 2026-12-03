@@ -79,4 +79,5 @@ def test_single_run_tab_warns_when_run_stops_early(monkeypatch):
     assert app.session_state["single_result"]["run"].stopped_at_cap
     assert any("The run stopped early" in w.value and "20 firings per run" in w.value
                for w in app.warning)
-    assert len(app.success) == 0
+    # No green "Run finished" box (other tabs may show unrelated green boxes).
+    assert not any("Run finished" in s.value for s in app.success)

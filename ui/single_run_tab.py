@@ -20,7 +20,8 @@ from stochsim import gillespie
 from stochsim.gillespie import single_run
 from stochsim.model import compile_model
 from stochsim.plots import PLOT_ROW_LIMIT, is_thinned, step_plot
-from ui.run_helpers import runnable_model, seed_or_none, show_model_notes
+from ui.run_helpers import (runnable_model, seed_or_none, show_model_notes,
+                             state_event_count)
 
 DEFAULT_T_END = 100.0
 
@@ -71,7 +72,7 @@ def _run(model_text: str, t_end: float, seed_text: str) -> None:
         "seed": seed,
         "t_end": t_end,
         "model_text": model_text,
-        "has_events": bool(checked.events),
+        "state_events": state_event_count(checked),
         "warnings": [p.message for p in checked.warnings],
         "csv": run_to_csv(run),
     }
@@ -84,7 +85,7 @@ def _show(result: dict) -> None:
     if result["model_text"] != state.get("model_text"):
         st.info("The model text has changed since this run. Press Run to "
                 "simulate the current model.")
-    show_model_notes(result["has_events"], result["warnings"])
+    show_model_notes(result["state_events"], result["warnings"])
 
     firings = len(run.times) - 1
     seed_note = (f"Seed used: **{result['seed']}** (enter it in the Seed box to "

@@ -32,7 +32,7 @@ stochsim/                  core code, no Streamlit, all testable with pytest
     model.py               M4   stoichiometry matrix, propensities
     gillespie.py           M5   single run (Gillespie direct method)
                            M6   firing cap: 1,000,000 per run (team decision)
-                           M13, M15  events                        (later)
+                           M13  fixed-time events; M15 state-triggered (later)
     grid.py                M7   time-grid sampling
     ensemble.py            M8   N runs, Welford mean and SD, seeds;
                                  M9 grid limit 10,001 points (team decision)
@@ -66,6 +66,7 @@ tests/                     one test file per milestone
     test_m10_validation.py
     test_m11_export_v2.py
     test_m12_sbml.py
+    test_m13_events.py
     test_app_smoke.py      the app starts without errors
 checks/
     seed_study.py          hand checks: statistical tests over many seeds
@@ -92,4 +93,5 @@ docs/
 | M9 Ensemble interface | accepted |
 | M10 V1 and V3 from the Validation tab | accepted |
 | M11 Antimony export and V2 | accepted (V2 pass marks recalibrated, team decision) |
-| M12 SBML export | code delivered; awaiting team acceptance |
+| M12 SBML export | accepted |
+| M13 Fixed-time events | code delivered; awaiting team acceptance |

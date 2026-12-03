@@ -319,5 +319,7 @@ def show_check_results(model: CheckedModel) -> None:
             "Sets": [", ".join(f"{a.target} = {a.symbol if a.symbol else a.value}"
                                for a in e.assignments) for e in model.events],
         }), hide_index=True)
-        st.info("Events are checked now but are applied in simulations only "
-                "from milestone M13 on.")
+        if any(e.trigger != "time" for e in model.events):
+            st.info("Events at a fixed time (\"at time > T\") are applied in "
+                    "simulations. State-triggered events (\"at A > c\") are checked "
+                    "now and applied from milestone M15 on.")

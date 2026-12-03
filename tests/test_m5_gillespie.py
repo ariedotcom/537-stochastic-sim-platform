@@ -111,12 +111,17 @@ def test_same_seed_same_run_and_different_seed_different_run():
     assert not np.array_equal(one.times[:20], other.times[:20])
 
 
-def test_events_are_ignored_until_m13():
+def test_fixed_time_event_is_applied_from_m13():
+    # Until M13 events were ignored (spec section 9, M3). Now the run is the
+    # same as without the event up to t = 20, then has an event row with A = 0.
     v1 = "J1: -> A; k1\nJ2: A -> ; k2\nA = 0\nk1 = 10\nk2 = 0.1\n"
     plain = single_run(compiled(v1), 60.0, 9)
     with_event = single_run(compiled(v1 + "at time > 20: A = 0\n"), 60.0, 9)
-    assert np.array_equal(plain.times, with_event.times)
-    assert np.array_equal(plain.counts, with_event.counts)
+    before = plain.times < 20
+    n = int(before.sum())
+    assert np.array_equal(with_event.times[:n], plain.times[:n])
+    assert np.array_equal(with_event.counts[:n], plain.counts[:n])
+    assert with_event.times[n] == 20.0 and with_event.counts[n, 0] == 0
 
 
 def test_bad_t_end_refused():

@@ -20,7 +20,8 @@ from stochsim.ensemble import GRID_POINT_LIMIT, EnsembleStopped, run_ensemble
 from stochsim.examples import EXAMPLE_MODEL
 from stochsim.model import compile_model
 from stochsim.plots import ensemble_plot, overlays_thinned
-from ui.run_helpers import runnable_model, seed_or_none, show_model_notes
+from ui.run_helpers import (runnable_model, seed_or_none, show_model_notes,
+                             state_event_count)
 
 DEFAULT_RUNS = 100
 DEFAULT_DT = 0.5
@@ -96,7 +97,7 @@ def _run(model_text: str, n_runs: int, dt: float, t_end: float, seed_text: str) 
         "result": result,
         "seconds": seconds,
         "model_text": model_text,
-        "has_events": bool(checked.events),
+        "state_events": state_event_count(checked),
         "warnings": [p.message for p in checked.warnings],
         "csv": ensemble_to_csv(result),
     }
@@ -110,7 +111,7 @@ def _show(saved: dict) -> None:
     if saved["model_text"] != state.get("model_text"):
         st.info("The model text has changed since this ensemble was run. Press "
                 "Run to simulate the current model.")
-    show_model_notes(saved["has_events"], saved["warnings"])
+    show_model_notes(saved["state_events"], saved["warnings"])
     st.success(
         f"Finished {result.n_runs:,} runs to time {result.t_end:g} in "
         f"{saved['seconds']:.1f} s ({len(result.grid):,} time points, Δt = "

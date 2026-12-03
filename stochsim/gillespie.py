@@ -5,8 +5,9 @@ Spec references:
   - section 4, "Seeds" (a single run uses numpy.random.default_rng(seed))
   - section 9, M5 (acceptance test)
 
-Events are not applied yet: the engine ignores them until M13 (spec section
-9, M3). The Single run tab (M6) will warn the user when a model has events.
+Events (spec section 3.1): fixed-time events ("at time > T") are applied
+from M13. State-triggered events ("at A > c") are applied from M15; until
+then they are ignored and the run tabs warn the user.
 
 Firing cap (team decision, M6): a run stops after MAX_FIRINGS reaction
 firings, keeping everything simulated so far, and is marked as stopped
@@ -25,7 +26,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from stochsim.model import CompiledModel, propensities
+from stochsim.model import CompiledModel, FixedEvent, propensities
 
 # Most firings one run may have (team decision, M6). About 50 s of
 # computing and 250 MB of memory at the cap, measured with our engine.
@@ -63,33 +64,57 @@ def simulate(model: CompiledModel, t_end: float, rng,
     nu = model.stoichiometry
     t = 0.0
     x = model.x0.copy()
+    rates = model.rates.copy()     # events may change rate constants (M13)
     times = [t]            # the initial state is recorded at t = 0
     states = [x.copy()]
+
+    # Fixed-time events, earliest first; events with the same time keep file
+    # order. `next_event` points at the earliest one not yet fired.
+    fixed = sorted(model.fixed_events or [], key=lambda e: e.time)
+    next_event = 0
 
     while True:
         # Step 1: every propensity, and their total a0. a0 is taken as the
         # last running total, so it is exactly the number that the choice
         # of reaction below is compared against.
-        a = propensities(model, x)
+        a = propensities(model, x, rates)
         cumulative = np.cumsum(a)
         a0 = float(cumulative[-1]) if len(cumulative) else 0.0
+        T = fixed[next_event].time if next_event < len(fixed) else math.inf
 
-        # Step 2: nothing can happen any more. (Pending fixed-time events,
-        # which would continue the run, are added in M13.)
+        # Step 2: nothing can happen any more, unless a fixed-time event is
+        # pending; then go to the event with tau = infinity and draw no
+        # random numbers (spec section 3, Step 2).
         if a0 <= 0.0:
-            break
+            if T > t_end:
+                break
+            tau, j = math.inf, -1
+        else:
+            # Step 3: r1 decides WHEN, r2 decides WHICH, always in this order.
+            r1 = rng.random()
+            r2 = rng.random()
+            tau = -math.log(1.0 - r1) / a0     # 1 - r1 is in (0, 1], so no log(0)
+            # Smallest j with a_1 + ... + a_j > r2 * a0. A reaction with zero
+            # propensity adds nothing to the running total, so it is never chosen.
+            j = int(np.searchsorted(cumulative, r2 * a0, side="right"))
+            if j == len(a):
+                # Only possible if rounding makes r2 * a0 equal a0 (r2 within
+                # about 1e-16 of 1). Take the last reaction that can fire.
+                j = int(np.flatnonzero(a > 0)[-1])
 
-        # Step 3: r1 decides WHEN, r2 decides WHICH, always in this order.
-        r1 = rng.random()
-        r2 = rng.random()
-        tau = -math.log(1.0 - r1) / a0     # 1 - r1 is in (0, 1], so no log(0)
-        # Smallest j with a_1 + ... + a_j > r2 * a0. A reaction with zero
-        # propensity adds nothing to the running total, so it is never chosen.
-        j = int(np.searchsorted(cumulative, r2 * a0, side="right"))
-        if j == len(a):
-            # Only possible if rounding makes r2 * a0 equal a0 (r2 within
-            # about 1e-16 of 1). Take the last reaction that can fire.
-            j = int(np.flatnonzero(a > 0)[-1])
+        # Spec section 3.1: if the next fixed-time event comes before the
+        # next firing (T < t + tau) and not after t_end, jump to T, apply the
+        # event group, discard tau and j, and go back to Step 1.
+        if T < t + tau and T <= t_end:
+            group = []
+            while next_event < len(fixed) and fixed[next_event].time == T:
+                group.append(fixed[next_event])
+                next_event += 1
+            t = T
+            _apply_group(group, x, rates)
+            times.append(t)
+            states.append(x.copy())
+            continue
 
         # Step 4: stop if the next firing would be after t_end; otherwise fire.
         if t + tau > t_end:
@@ -108,6 +133,34 @@ def simulate(model: CompiledModel, t_end: float, rng,
                times=np.array(times, dtype=np.float64),
                counts=np.array(states, dtype=np.int64),
                stopped_at_cap=stopped_at_cap)
+
+
+def _apply_group(group: list[FixedEvent], x: np.ndarray, rates: np.ndarray) -> None:
+    """Apply one event group (spec section 3.1, Event groups).
+
+    1. Evaluate the right-hand side of every assignment in every event of the
+       group, using the state before any of them is applied.
+    2. Apply the assignments in file order.
+    (Each event is in exactly one group, so each fires once. The caller
+    appends the record row.)
+    """
+    values = []
+    for event in group:
+        for item in event.assignments:
+            if item.source == "number":
+                values.append(item.value)
+            elif item.source == "species":
+                values.append(x[item.index])
+            else:
+                values.append(rates[item.index])
+    k = 0
+    for event in group:
+        for item in event.assignments:
+            if item.target_is_species:
+                x[item.target] = int(values[k])     # M3: always a whole number
+            else:
+                rates[item.target] = float(values[k])
+            k += 1
 
 
 def single_run(model: CompiledModel, t_end: float, seed: int,

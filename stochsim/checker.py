@@ -29,8 +29,8 @@ errors (the model cannot be used) and warnings (the model can still be used).
 Errors are listed by line number; missing-value errors, which have no line,
 come last in order of first appearance.
 
-Events are read and checked here, but the simulation applies them only from
-M13 on (spec section 9, M3).
+Events are read and checked here. The simulation applies fixed-time events
+from M13 and state-triggered events from M15.
 """
 
 from __future__ import annotations

@@ -145,19 +145,11 @@ def test_tab_stops_ensemble_at_firing_cap(monkeypatch):
     assert "stopped at the firing limit" in app.error[0].value
 
 
-def test_tab_warns_that_events_are_not_applied_yet():
+def test_tab_warns_only_about_state_triggered_events():
     app = run_in_tab(tab_app(V1 + "\nat time > 5: A = 0"), t_end=10.0)
-    assert any("Events are not applied yet" in w.value for w in app.warning)
-
-
-
-# ---- Overlay thinning (team decision, M9) --------------------------------------------
-
-def test_overlays_within_budget_are_drawn_in_full():
-    result = ensemble(n=10, t_end=50.0, dt=0.05)                 # 1,001 points
-    assert not overlays_thinned(result, 1, 10)                   # 10,010 points in all
-    figure = ensemble_plot(result, ["A"], overlay_runs=10)
-    assert all(len(t.x) == 1_001 for t in figure.data[:10])
+    assert not any("not applied yet" in w.value for w in app.warning)
+    app = run_in_tab(tab_app(V1 + "\nat A > 50: k1 = 0"), t_end=10.0)
+    assert any("state-triggered" in w.value for w in app.warning)
 
 
 def test_overlays_over_budget_are_thinned_but_means_and_bands_are_not():

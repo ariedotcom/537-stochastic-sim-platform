@@ -246,6 +246,11 @@ def render() -> None:
 
     st.divider()
     st.subheader("Model text")
+    st.caption("When the page loads, this box holds an example model (from spec "
+               "section 1) so you can try the app straight away. Replace it with "
+               "your own model, typed here or generated with the form above. Lines "
+               "starting with # are comments; they are optional and can be left "
+               "out of your own models.")
     st.text_area(
         "Model text", key="model_text", height=360, label_visibility="collapsed",
         help="Model language of spec section 2. Editing this text does not change the form.")

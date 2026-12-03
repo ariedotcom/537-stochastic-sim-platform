@@ -143,3 +143,10 @@ def test_check_model_shows_propensities_and_stoichiometry():
     matrix = tables["J1"]
     assert list(matrix.index) == ["A", "B", "C", "D", "X"]
     assert matrix.loc["X"].tolist() == [0, 0, 0, 0, 0, 0]
+
+
+
+def test_model_tab_explains_example_and_optional_comments():
+    app = AppTest.from_file("../app.py", default_timeout=30).run()
+    note = [c.value for c in app.caption if "example model" in c.value]
+    assert note and "comments" in note[0] and "optional" in note[0]

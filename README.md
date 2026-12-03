@@ -36,10 +36,10 @@ stochsim/                  core code, no Streamlit, all testable with pytest
     grid.py                M7   time-grid sampling
     ensemble.py            M8   N runs, Welford mean and SD, seeds;
                                  M9 grid limit 10,001 points (team decision)
-    export_antimony.py     M11                                     (later)
+    export_antimony.py     M11  Antimony export
     export_sbml.py         M12                                     (later)
-    validation.py          M10  tests V1 and V3
-                           M11, M14  V2, V4, V5                    (later)
+    validation.py          M10  tests V1 and V3; M11 V2 and the agreement criterion
+                           M14  V4, V5                             (later)
     seeds.py               M6   seed box: read or generate a seed
     csv_output.py          M6   single-run CSV; M8 ensemble CSV
     plots.py               M6   step plot (long runs thinned for display);
@@ -49,8 +49,8 @@ ui/                        Streamlit code, one file per tab
     single_run_tab.py      M6   end time, seed, Run, step plot, CSV
     ensemble_tab.py        M9   N, Δt, end time, seed, progress bar, plot, CSV
     run_helpers.py         M9   seed and model checks shared by both run tabs
-    validation_tab.py      M10  one button per test; V1, V3 work
-    export_tab.py          M11-12                                  (later)
+    validation_tab.py      M10  one button per test; V1, V3; M11 V2
+    export_tab.py          M11  Antimony download; SBML in M12
 tests/                     one test file per milestone
     test_m1_form.py
     test_m2_parser.py
@@ -64,12 +64,13 @@ tests/                     one test file per milestone
     test_m8_ensemble.py
     test_m9_ensemble_tab.py
     test_m10_validation.py
+    test_m11_export_v2.py
     test_app_smoke.py      the app starts without errors
 checks/
     seed_study.py          hand checks: statistical tests over many seeds
-                           (python checks/seed_study.py m5 / m8 / v1)
+                           (python checks/seed_study.py m5 / m8 / v1 / v2)
 validation/
-    tellurium_reference.py M11  run locally, writes reference CSV  (later)
+    tellurium_reference.py M11  run locally, writes reference CSV for V2
 docs/
     specification_v3.md
     acceptance/M1.md ...   hand checks for each milestone
@@ -88,4 +89,5 @@ docs/
 | M7 Grid sampling | accepted |
 | M8 Ensemble statistics and seeds | accepted |
 | M9 Ensemble interface | accepted |
-| M10 V1 and V3 from the Validation tab | code delivered; awaiting team acceptance |
+| M10 V1 and V3 from the Validation tab | accepted |
+| M11 Antimony export and V2 | code delivered (V2 pass marks recalibrated, team decision); awaiting team acceptance |

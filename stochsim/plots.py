@@ -198,3 +198,52 @@ def v3_plot(result) -> go.Figure:
     figure.update_layout(xaxis_title="Time", yaxis_title="A (molecule count)",
                          margin=dict(l=10, r=10, t=30, b=10))
     return figure
+
+
+def v2_plot(result) -> go.Figure:
+    """V2: mean ± 1 SD of each species, ours (solid line, shaded band) and
+    Tellurium's (dashed line, dotted band edges)."""
+    colours = qualitative.Plotly
+    figure = go.Figure()
+    t = result.grid
+    for i, name in enumerate(result.species):
+        colour = colours[i % len(colours)]
+        r, g, b = hex_to_rgb(colour)
+        m, s = result.ours_mean[:, i], result.ours_sd[:, i]
+        figure.add_trace(go.Scatter(x=t, y=m + s, mode="lines", line=dict(width=0),
+                                    legendgroup=name, showlegend=False, hoverinfo="skip"))
+        figure.add_trace(go.Scatter(x=t, y=m - s, mode="lines", line=dict(width=0),
+                                    fill="tonexty", fillcolor=f"rgba({r},{g},{b},0.15)",
+                                    legendgroup=name, showlegend=False, hoverinfo="skip"))
+        figure.add_trace(go.Scatter(x=t, y=m, mode="lines", name=f"{name} (ours)",
+                                    legendgroup=name, line=dict(color=colour, width=2)))
+        rm, rs = result.ref_mean[:, i], result.ref_sd[:, i]
+        figure.add_trace(go.Scatter(x=t, y=rm, mode="lines", name=f"{name} (Tellurium)",
+                                    legendgroup=name, line=dict(color=colour, width=2, dash="dash")))
+        for edge in (rm + rs, rm - rs):
+            figure.add_trace(go.Scatter(x=t, y=edge, mode="lines", legendgroup=name,
+                                        showlegend=False, hoverinfo="skip",
+                                        line=dict(color=colour, width=1, dash="dot")))
+    figure.update_layout(xaxis_title="Time", yaxis_title="Molecule count (mean ± 1 SD)",
+                         margin=dict(l=10, r=10, t=30, b=10))
+    return figure
+
+
+def z_plot(result) -> go.Figure:
+    """V2: the z-scores of means and SDs at every grid point (t > 0), with the
+    ±2 and ±4 lines of the agreement criterion."""
+    colours = qualitative.Plotly
+    t = result.grid[result.grid > 0]
+    figure = go.Figure()
+    for i, name in enumerate(result.species):
+        colour = colours[i % len(colours)]
+        for z, label, symbol in ((result.agreement.z_mean[:, i], "mean", "circle"),
+                                 (result.agreement.z_sd[:, i], "SD", "x")):
+            if np.all(np.isnan(z)):
+                continue           # e.g. a boundary species: every point skipped
+            figure.add_trace(go.Scatter(x=t, y=z, mode="markers", name=f"{name} {label}",
+                                        marker=dict(color=colour, symbol=symbol, size=5)))
+    for level, dash in ((2, "dash"), (-2, "dash"), (4, "solid"), (-4, "solid")):
+        figure.add_hline(y=level, line_dash=dash, line_color="grey", line_width=1)
+    figure.update_layout(xaxis_title="Time", yaxis_title="z", margin=dict(l=10, r=10, t=30, b=10))
+    return figure

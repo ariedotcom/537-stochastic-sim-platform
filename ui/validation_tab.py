@@ -14,7 +14,8 @@ import pandas as pd
 import streamlit as st
 
 from stochsim import validation as v
-from stochsim.plots import v1_histogram, v3_plot
+from stochsim.examples import EXAMPLE_MODEL
+from stochsim.plots import v1_histogram, v2_plot, v3_plot, z_plot
 
 
 def _verdict(passed: bool) -> str:
@@ -31,6 +32,9 @@ def render() -> None:
     st.caption("Each test checks the simulator against known results (spec "
                "section 6). Tests use their own fixed models and seeds, so they "
                "give the same result every time.")
+    st.info("**These tests do not use the model in the Model tab.** Each test runs "
+            "its own fixed model, shown with the test below. Editing the Model tab "
+            "has no effect here.")
 
     # ---- V1 ---------------------------------------------------------------
     st.markdown("### V1 · Steady-state spread")
@@ -40,6 +44,7 @@ def render() -> None:
         "Poisson distribution with mean 100, whose variance equals its mean. "
         f"**Pass:** |variance/mean − 1| < {v.V1_RATIO_LIMIT:.3f} and "
         f"|mean − 100| < {v.V1_MEAN_LIMIT}.")
+    _show_model("V1", v.V1_MODEL, "the V1 model from spec section 6")
     if st.button("Run V1", key="val_v1", type="primary",
                  help="About a minute: 1,000 runs to t = 200."):
         bar = st.progress(0.0, text="V1: run 0 of 1,000")
@@ -60,9 +65,39 @@ def render() -> None:
 
     # ---- V2 ---------------------------------------------------------------
     st.markdown("### V2 · Agreement with Tellurium")
-    st.button("Run V2", key="val_v2", disabled=True,
-              help="Arrives in milestone M11.")
-    st.caption("Arrives in milestone M11 (needs the Antimony export).")
+    st.markdown(
+        f"Our simulator and Tellurium each run the model {v.V2_RUNS} times to "
+        f"t = {v.V2_T_END:g} (Δt = {v.V2_DT:g}); Tellurium loads our Antimony export. "
+        "At every time point after 0, the means and the SDs are compared as z-scores "
+        "(the difference divided by its sampling error). **Pass:** for the means and "
+        f"for the SDs, at least {v.AGREEMENT_WITHIN:.0%} of points have |z| < 2 and none "
+        f"has |z| > {v.AGREEMENT_Z_LIMIT:g}. These marks were calibrated by simulation "
+        "so that two agreeing simulators pass about 99% of the time (team decision, M11).")
+    _show_model("V2", v.V2_MODEL, "the V2 model from spec section 6, which is the "
+                "spec's example model")
+    reference = None
+    if v.tellurium_available():
+        st.caption("Tellurium is installed here, so V2 runs it directly.")
+        ready = True
+    else:
+        st.caption("Tellurium is not installed here (it is not on the public app). "
+                   "Run `python validation/tellurium_reference.py` on a computer with "
+                   "Tellurium and upload the `tellurium_reference.csv` it writes.")
+        upload = st.file_uploader("Tellurium reference CSV", type=["csv"], key="val_v2_csv")
+        ready = upload is not None
+        if upload is not None:
+            try:
+                species = v.compiled(v.V2_MODEL).species
+                reference = v.read_reference_csv(upload.getvalue().decode("utf-8"), species)
+            except (ValueError, UnicodeDecodeError) as problem:
+                st.error(f"This file cannot be used: {problem}")
+                ready = False
+    if st.button("Run V2", key="val_v2", type="primary", disabled=not ready,
+                 help="About 10 seconds."):
+        start = time.perf_counter()
+        state.val_v2_result = (v.run_v2(reference), time.perf_counter() - start)
+    if state.get("val_v2_result"):
+        _show_v2(*state.val_v2_result)
 
     st.divider()
 
@@ -75,6 +110,8 @@ def render() -> None:
         f"Δt = {v.V3_ENSEMBLE_DT:g}), each time from scratch. **Pass:** both "
         "seed-42 CSVs are byte-identical to each other, and seed 43 gives a "
         "different CSV, for the single run and for the ensemble.")
+    _show_model("V3", EXAMPLE_MODEL, "the spec's example model (the same text the "
+                "Model tab starts with)")
     if st.button("Run V3", key="val_v3", type="primary", help="A few seconds."):
         start = time.perf_counter()
         state.val_v3_result = (v.run_v3(), time.perf_counter() - start)
@@ -89,6 +126,13 @@ def render() -> None:
     c1.button("Run V4", key="val_v4", disabled=True, help="Arrives in milestone M14.")
     c2.button("Run V5", key="val_v5", disabled=True, help="Arrives in milestone M14.")
     st.caption("Arrive in milestone M14 (need events, M13).")
+
+
+def _show_model(test: str, text: str, description: str) -> None:
+    """Show the exact model text a test runs, so it cannot be confused with
+    the Model tab's model."""
+    st.markdown(f"**Model used by {test}** ({description}):")
+    st.code(text.strip(), language=None)
 
 
 def _show_v1(result: v.V1Result, seconds: float) -> None:
@@ -107,6 +151,31 @@ def _show_v1(result: v.V1Result, seconds: float) -> None:
     }), hide_index=True)
     st.caption("A deviation of a few percent in variance/mean is expected: one "
                "standard error at N = 1,000 is about 4.5% (spec section 6).")
+
+
+def _show_v2(result: v.V2Result, seconds: float) -> None:
+    a = result.agreement
+    (m_within, m_worst, m_skip, m_used), (s_within, s_worst, s_skip, s_used) = (
+        a.mean_summary, a.sd_summary)
+    _banner(result.passed, f"means within |z| < 2 at {m_within:.1%} of points, SDs at "
+                           f"{s_within:.1%} (reference: {result.source}, {seconds:.0f} s).")
+    st.plotly_chart(v2_plot(result), key="val_v2_plot", width="stretch")
+    st.caption("Solid lines and shaded bands: ours (mean ± 1 SD). Dashed lines and "
+               "dotted edges: Tellurium.")
+    st.plotly_chart(z_plot(result), key="val_v2_z", width="stretch")
+    st.caption("z-scores at every time point after 0. Dashed lines: ±2; solid: ±4.")
+    st.dataframe(pd.DataFrame({
+        "Compared": ["means", "SDs"],
+        "Points with |z| < 2": [f"{m_within:.1%}", f"{s_within:.1%}"],
+        "Largest |z|": [f"{m_worst:.2f}", f"{s_worst:.2f}"],
+        "Points skipped": [m_skip, s_skip],
+        "Points used": [m_used, s_used],
+        "Pass needs": [f"≥ {v.AGREEMENT_WITHIN:.0%} and ≤ {v.AGREEMENT_Z_LIMIT:g}"] * 2,
+        "Result": [_verdict(a.mean_ok), _verdict(a.sd_ok)],
+    }), hide_index=True)
+    st.caption("Skipped points are those where both simulators give the same value "
+               "with zero spread, such as the boundary species X (spec section 6, "
+               "zero denominators).")
 
 
 def _show_v3(result: v.V3Result, seconds: float) -> None:

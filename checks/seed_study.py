@@ -11,9 +11,10 @@ Run from the repository's top folder:
     python checks/seed_study.py m8          # about 5 minutes
     python checks/seed_study.py m8 --seeds 10    # quicker, fewer seeds
     python checks/seed_study.py v1          # about 8 minutes
+    python checks/seed_study.py v2          # about 4 minutes; needs Tellurium
 
 With the default number of seeds, the output must match the tables in
-docs/acceptance/M5.md, M8.md and M10.md exactly (same code, same seeds, same
+docs/acceptance/M5.md, M8.md, M10.md and M11.md exactly (same code, same seeds, same
 numbers). With a different number of seeds, the numbers change but should
 still look right (see the notes printed at the end).
 """
@@ -127,7 +128,42 @@ def v1(n_seeds: int) -> None:
           "chance (see docs/acceptance/M10.md).")
 
 
-STUDIES = {"m5": (m5, 300), "m8": (m8, 40), "v1": (v1, 10)}
+def v2(n_seeds: int) -> None:
+    """V2 (M11): our simulator against Tellurium on the same model, with the
+    calibrated pass marks (team decision, M11). Needs Tellurium."""
+    from stochsim import validation as val
+    from stochsim.export_antimony import to_antimony
+    if not val.tellurium_available():
+        print("This study needs Tellurium: pip install tellurium")
+        return
+    checked = check_model(val.V2_MODEL)
+    model = compile_model(checked)
+    antimony = to_antimony(checked)
+    rows = []
+    for seed in range(n_seeds):
+        ours = run_ensemble(model, val.V2_RUNS, val.V2_T_END, val.V2_DT, seed=900 + seed)
+        _, mean, sd = val.tellurium_reference(antimony, model.species, seed=1900 + seed)
+        a = val.agreement(model.species, ours.grid, ours.mean, ours.sd, val.V2_RUNS,
+                          mean, sd, val.V2_RUNS)
+        rows.append((a.mean_summary[0], a.sd_summary[0],
+                     max(a.mean_summary[1], a.sd_summary[1]), a.passed))
+        print(f"  seed {seed + 1} of {n_seeds} done", end="\r", flush=True)
+    rows = np.array(rows, dtype=float)
+
+    print(f"V2 seed study: {n_seeds} seed pairs, {val.V2_RUNS} runs in each simulator" + " " * 10)
+    print("| Compared | Points with z within ±2, average | Lowest | Largest z (either sign) |")
+    print("| --- | --- | --- | --- |")
+    print(f"| means | {rows[:, 0].mean():.1%} | {rows[:, 0].min():.1%} | |")
+    print(f"| SDs | {rows[:, 1].mean():.1%} | {rows[:, 1].min():.1%} | |")
+    print(f"| either | | | {rows[:, 2].max():.2f} |")
+    print(f"\nV2 passed for {int(rows[:, 3].sum())} of {n_seeds} seed pairs "
+          f"(pass marks: ≥ {val.AGREEMENT_WITHIN:.0%} of points within 2, no |z| above "
+          f"{val.AGREEMENT_Z_LIMIT:g}).")
+    print("\nLooks right if: the averages are near 95% (what two agreeing simulators "
+          "give) and nearly every pair passes (about 99% are expected to).")
+
+
+STUDIES = {"m5": (m5, 300), "m8": (m8, 40), "v1": (v1, 10), "v2": (v2, 40)}
 
 
 def main() -> None:

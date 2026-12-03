@@ -172,3 +172,192 @@ def run_v3() -> V3Result:
                               V3_ENSEMBLE_T_END, V3_ENSEMBLE_DT, seed)
         ensemble.append(_fingerprint(seed, ensemble_to_csv(result)))
     return V3Result(single=single, ensemble=ensemble, runs=runs)
+
+
+# ---- Agreement criterion (spec section 6), used by V2 and V4 ---------------------------
+
+# Pass marks (team decision, M11; replaces the spec's 95% and |z| > 4).
+# Calibrated by simulation, V2 settings (500 runs each, 101 time points):
+#   * same model in both simulators: the spec's rule passed only 58 of 120
+#     comparisons, because neighbouring time points are correlated and the
+#     fraction within 2 swings widely (lowest 77.5%); these marks passed
+#     119 of 120;
+#   * Tellurium given a rate constant 10% off: failed 34 of 34 comparisons;
+#     5% off: failed 11 of 25.
+# A fresh set of 100 same-model comparisons, with seeds not used to choose
+# these marks, is reported in docs/acceptance/M11.md.
+AGREEMENT_WITHIN = 0.80     # at least this fraction of points must have |z| < 2
+AGREEMENT_Z_LIMIT = 4.5     # and no point may have |z| above this
+
+@dataclass
+class Agreement:
+    """z-scores comparing two ensembles at every grid point with t > 0.
+
+    Arrays have shape (grid points with t > 0, species). A point is skipped
+    (NaN) when the denominator is 0 and the two values are equal; when the
+    denominator is 0 and they differ it counts as a failure (z = inf).
+    """
+    species: list[str]
+    z_mean: np.ndarray
+    z_sd: np.ndarray
+
+    @staticmethod
+    def _summary(z):
+        used = z[~np.isnan(z)]
+        within = float(np.mean(np.abs(used) < 2)) if used.size else 1.0
+        worst = float(np.max(np.abs(used))) if used.size else 0.0
+        return within, worst, int(np.isnan(z).sum()), int(used.size)
+
+    @property
+    def mean_summary(self):     # (fraction |z| < 2, max |z|, points skipped, points used)
+        return self._summary(self.z_mean)
+
+    @property
+    def sd_summary(self):
+        return self._summary(self.z_sd)
+
+    @staticmethod
+    def _passes(summary):
+        within, worst, _, _ = summary
+        return within >= AGREEMENT_WITHIN and worst <= AGREEMENT_Z_LIMIT
+
+    @property
+    def mean_ok(self) -> bool:
+        return self._passes(self.mean_summary)
+
+    @property
+    def sd_ok(self) -> bool:
+        return self._passes(self.sd_summary)
+
+    @property
+    def passed(self) -> bool:
+        return self.mean_ok and self.sd_ok
+
+
+def _z(numerator, denominator):
+    """numerator / denominator, with the spec's zero-denominator rule."""
+    z = np.empty_like(numerator, dtype=float)
+    zero = denominator == 0
+    z[~zero] = numerator[~zero] / denominator[~zero]
+    z[zero & (numerator == 0)] = np.nan          # equal values: skipped
+    z[zero & (numerator != 0)] = np.inf          # different values: a failure
+    return z
+
+
+def agreement(species, grid, m1, s1, n1, m2, s2, n2) -> Agreement:
+    """Spec section 6 agreement criterion, at every grid point with t > 0.
+
+    Means and SDs are arrays of shape (grid points, species). Mean and SD are
+    judged separately, each over all species and points together; V2 passes
+    if both do (team decision, M11).
+    """
+    later = np.asarray(grid) > 0
+    m1, s1, m2, s2 = (np.asarray(a, dtype=float)[later] for a in (m1, s1, m2, s2))
+    z_mean = _z(m1 - m2, np.sqrt(s1**2 / n1 + s2**2 / n2))
+    z_sd = _z(s1 - s2, np.sqrt(s1**2 / (2 * (n1 - 1)) + s2**2 / (2 * (n2 - 1))))
+    return Agreement(species=list(species), z_mean=z_mean, z_sd=z_sd)
+
+
+# ---- V2 Agreement with Tellurium -------------------------------------------------------
+
+V2_MODEL = EXAMPLE_MODEL      # the V2 model in spec section 6 is the example model
+V2_RUNS = 500
+V2_T_END = 50.0
+V2_DT = 0.5
+V2_SEED = 2027                # our ensemble
+V2_TELLURIUM_SEED = 2028      # the Tellurium ensemble (set once, before all runs)
+
+
+def tellurium_available() -> bool:
+    try:
+        import tellurium  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def tellurium_reference(antimony: str, species: list[str], n_runs: int = V2_RUNS,
+                        t_end: float = V2_T_END, dt: float = V2_DT,
+                        seed: int = V2_TELLURIUM_SEED, progress=None):
+    """Gridded mean and SD of n_runs Tellurium Gillespie runs (spec section 6, V2).
+
+    The model is loaded with te.loada. The seed is set once, then each run is
+    r.reset(); r.gillespie(0, t_end, points). M11 checked that these gridded
+    values are step values (the state at each grid time).
+    Returns (grid, mean, sd), each species in the order given.
+    """
+    import tellurium as te
+
+    points = int(round(t_end / dt)) + 1
+    r = te.loada(antimony)
+    r.setIntegrator("gillespie")
+    r.getIntegrator().setValue("seed", seed)
+    selections = ["time"] + list(species)
+    runs = np.empty((n_runs, points, len(species)))
+    for n in range(n_runs):
+        r.reset()
+        out = np.array(r.gillespie(0, t_end, points, selections=selections))
+        runs[n] = out[:, 1:]
+        if progress is not None:
+            progress(n + 1, n_runs)
+    grid = out[:, 0]
+    return grid, runs.mean(axis=0), runs.std(axis=0, ddof=1)
+
+
+def read_reference_csv(text: str, species: list[str]):
+    """Read the reference CSV written by validation/tellurium_reference.py
+    (same format as our ensemble CSV). Returns (grid, mean, sd) or raises
+    ValueError with a message for the user."""
+    lines = [line for line in text.strip().splitlines() if line.strip()]
+    expected = ["time"] + [f"{s}_{kind}" for s in species for kind in ("mean", "sd")]
+    header = lines[0].strip().split(",")
+    if header != expected:
+        raise ValueError(f"The CSV header should be {','.join(expected)}, "
+                         f"but it is {lines[0].strip()}.")
+    values = np.array([[float(x) for x in line.split(",")] for line in lines[1:]])
+    grid = values[:, 0]
+    expected_grid = np.arange(int(round(V2_T_END / V2_DT)) + 1) * V2_DT
+    if len(grid) != len(expected_grid) or not np.allclose(grid, expected_grid):
+        raise ValueError(f"The CSV should have {len(expected_grid)} rows, at times "
+                         f"0, {V2_DT:g}, …, {V2_T_END:g}.")
+    return grid, values[:, 1::2], values[:, 2::2]
+
+
+@dataclass
+class V2Result:
+    species: list[str]
+    grid: np.ndarray
+    ours_mean: np.ndarray
+    ours_sd: np.ndarray
+    ref_mean: np.ndarray
+    ref_sd: np.ndarray
+    agreement: Agreement
+    source: str                 # "Tellurium, run here" or "uploaded CSV"
+
+    @property
+    def passed(self) -> bool:
+        return self.agreement.passed
+
+
+def run_v2(reference=None, progress=None) -> V2Result:
+    """V2: our ensemble against a Tellurium reference (spec section 6).
+
+    reference is (grid, mean, sd) from an uploaded CSV; if None, Tellurium
+    must be installed and is called directly.
+    """
+    from stochsim.export_antimony import to_antimony
+
+    checked = check_model(V2_MODEL)
+    model = compile_model(checked)
+    ours = run_ensemble(model, V2_RUNS, V2_T_END, V2_DT, V2_SEED, progress)
+    if reference is None:
+        reference = tellurium_reference(to_antimony(checked), model.species)
+        source = "Tellurium, run here"
+    else:
+        source = "uploaded CSV"
+    grid, ref_mean, ref_sd = reference
+    result = agreement(model.species, ours.grid, ours.mean, ours.sd, V2_RUNS,
+                       ref_mean, ref_sd, V2_RUNS)
+    return V2Result(species=model.species, grid=ours.grid, ours_mean=ours.mean,
+                    ours_sd=ours.sd, ref_mean=ref_mean, ref_sd=ref_sd,
+                    agreement=result, source=source)

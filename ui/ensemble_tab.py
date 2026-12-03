@@ -20,9 +20,13 @@ from stochsim.ensemble import GRID_POINT_LIMIT, EnsembleStopped, run_ensemble
 from stochsim.examples import EXAMPLE_MODEL
 from stochsim.model import compile_model
 from stochsim.plots import ensemble_plot, overlays_thinned
-from ui.run_helpers import runnable_model, seed_or_none, show_model_notes
+from ui.run_helpers import (nothing_can_happen, runnable_model, seed_or_none,
+                             show_model_notes)
 
 DEFAULT_RUNS = 100
+# Above this N, warn that the ensemble will take a long time (team decision,
+# M16: there is no cap on N).
+LARGE_N = 100_000
 DEFAULT_DT = 0.5
 DEFAULT_T_END = 100.0
 
@@ -50,6 +54,14 @@ def render() -> None:
         "Seed (optional)", key="ens_seed", value="",
         help="A whole number, e.g. 42. The same seed gives exactly the same "
              "ensemble. Leave blank and a seed is chosen for you and shown.")
+
+    if n_runs > LARGE_N:
+        # Team decision (M16): no cap on N, but a warning for large values.
+        st.warning(f"**N = {int(n_runs):,} is a large number of runs, so the ensemble "
+                   "will take a long time.** For comparison, 10,000 runs of a small "
+                   "model take about 2 minutes, so this may take "
+                   f"{int(n_runs) / 10_000 * 2:,.0f} minutes or more. The progress bar "
+                   "shows how far it has got.")
 
     if st.button("Run", key="ens_run", type="primary"):
         _run(state.get("model_text", EXAMPLE_MODEL), int(n_runs), dt, t_end, seed_text)
@@ -97,6 +109,7 @@ def _run(model_text: str, n_runs: int, dt: float, t_end: float, seed_text: str) 
         "seconds": seconds,
         "model_text": model_text,
         "warnings": [p.message for p in checked.warnings],
+        "stuck": nothing_can_happen(checked),
         "csv": ensemble_to_csv(result),
     }
 
@@ -109,7 +122,7 @@ def _show(saved: dict) -> None:
     if saved["model_text"] != state.get("model_text"):
         st.info("The model text has changed since this ensemble was run. Press "
                 "Run to simulate the current model.")
-    show_model_notes(saved["warnings"])
+    show_model_notes(saved["warnings"], saved["stuck"])
     st.success(
         f"Finished {result.n_runs:,} runs to time {result.t_end:g} in "
         f"{saved['seconds']:.1f} s ({len(result.grid):,} time points, Δt = "

@@ -4,6 +4,8 @@ BIOEN 537 term project (Angela Wei, Arie Lin-Goldstein). A Streamlit web app
 that simulates mass-action reaction models with the Gillespie direct method.
 The full specification is in `docs/specification_v3.md`.
 
+**Public app:** _link to be added after deployment (docs/DEPLOY.md)_
+
 ## Run it locally
 
 ```
@@ -48,7 +50,8 @@ ui/                        Streamlit code, one file per tab
     model_tab.py           M1   form + text box; M2-4 Check model
     single_run_tab.py      M6   end time, seed, Run, step plot, CSV
     ensemble_tab.py        M9   N, Δt, end time, seed, progress bar, plot, CSV
-    run_helpers.py         M9   seed and model checks shared by both run tabs
+    run_helpers.py         M9   seed and model checks shared by both run tabs;
+                                 M16 "no reaction can fire" note
     validation_tab.py      M10  one button per test; V1, V3; M11 V2; M14 V4, V5
     export_tab.py          M11  Antimony download; M12 SBML and its report
 tests/                     one test file per milestone
@@ -69,6 +72,7 @@ tests/                     one test file per milestone
     test_m13_events.py
     test_m14_validation.py
     test_m15_state_events.py
+    test_m16_edge_cases.py
     test_app_smoke.py      the app starts without errors
 checks/
     seed_study.py          hand checks: statistical tests over many seeds
@@ -77,6 +81,7 @@ validation/
     tellurium_reference.py M11  run locally, writes reference CSV for V2
 docs/
     specification_v3.md
+    DEPLOY.md              M16  how to deploy on Streamlit Community Cloud
     acceptance/M1.md ...   hand checks for each milestone
 ```
 
@@ -98,4 +103,5 @@ docs/
 | M12 SBML export | accepted |
 | M13 Fixed-time events | accepted |
 | M14 V4 and V5 from the Validation tab | accepted (V5 pass mark kept as in the spec; known limitation, M14.md) |
-| M15 State-triggered events | code delivered; awaiting team acceptance |
+| M15 State-triggered events | accepted |
+| M16 Usability and deployment | code delivered; awaiting deployment and user test |

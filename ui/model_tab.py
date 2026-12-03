@@ -269,7 +269,7 @@ def show_check_results(model: CheckedModel) -> None:
     if not model.ok:
         count = len(model.errors)
         st.error(f"**{count} error{'s' if count > 1 else ''} found.** "
-                 "Fix them and press Check model again.")
+                 f"Fix {'them' if count > 1 else 'it'} and press Check model again.")
         for problem in model.errors:
             st.markdown(f"- {problem.message}")
         return

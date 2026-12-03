@@ -5,9 +5,10 @@ Spec references:
   - section 4, "Seeds" (a single run uses numpy.random.default_rng(seed))
   - section 9, M5 (acceptance test)
 
-Events (spec section 3.1): fixed-time events ("at time > T") are applied
-from M13. State-triggered events ("at A > c") are applied from M15; until
-then they are ignored and the run tabs warn the user.
+Events (spec section 3.1): fixed-time events ("at time > T", from M13) and
+state-triggered events ("at A > c", from M15). State-triggered events are
+checked at t = 0, after every firing and after every event group; each
+event fires once.
 
 Firing cap (team decision, M6): a run stops after MAX_FIRINGS reaction
 firings, keeping everything simulated so far, and is marked as stopped
@@ -26,7 +27,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from stochsim.model import CompiledModel, FixedEvent, propensities
+from stochsim.model import CompiledModel, propensities
 
 # Most firings one run may have (team decision, M6). About 50 s of
 # computing and 250 MB of memory at the cap, measured with our engine.
@@ -73,6 +74,27 @@ def simulate(model: CompiledModel, t_end: float, rng,
     fixed = sorted(model.fixed_events or [], key=lambda e: e.time)
     next_event = 0
 
+    # State-triggered events in file order, and which have fired (once each).
+    state_events = list(model.state_events or [])
+    fired = [False] * len(state_events)
+
+    def check_state_events() -> None:
+        """Spec section 3.1: every unfired state-triggered event whose
+        condition is true forms a group, applied at the current t with its
+        own row; then check again, until no more are true."""
+        while True:
+            due = [k for k, e in enumerate(state_events)
+                   if not fired[k] and x[e.species] > e.threshold]
+            if not due:
+                return
+            _apply_group([state_events[k] for k in due], x, rates)
+            for k in due:
+                fired[k] = True
+            times.append(t)
+            states.append(x.copy())
+
+    check_state_events()           # checked at t = 0
+
     while True:
         # Step 1: every propensity, and their total a0. a0 is taken as the
         # last running total, so it is exactly the number that the choice
@@ -114,6 +136,7 @@ def simulate(model: CompiledModel, t_end: float, rng,
             _apply_group(group, x, rates)
             times.append(t)
             states.append(x.copy())
+            check_state_events()   # checked after every event group
             continue
 
         # Step 4: stop if the next firing would be after t_end; otherwise fire.
@@ -128,6 +151,7 @@ def simulate(model: CompiledModel, t_end: float, rng,
         x += nu[:, j]
         times.append(t)
         states.append(x.copy())
+        check_state_events()       # checked after every firing
 
     return Run(species=list(model.species),
                times=np.array(times, dtype=np.float64),
@@ -135,7 +159,7 @@ def simulate(model: CompiledModel, t_end: float, rng,
                stopped_at_cap=stopped_at_cap)
 
 
-def _apply_group(group: list[FixedEvent], x: np.ndarray, rates: np.ndarray) -> None:
+def _apply_group(group: list, x: np.ndarray, rates: np.ndarray) -> None:
     """Apply one event group (spec section 3.1, Event groups).
 
     1. Evaluate the right-hand side of every assignment in every event of the

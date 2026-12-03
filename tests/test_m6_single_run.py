@@ -170,15 +170,13 @@ def test_tab_refuses_bad_seed():
     assert "whole number" in app.error[0].value
 
 
-def test_tab_warns_only_about_state_triggered_events():
-    # From M13 fixed-time events are applied; state-triggered ones from M15.
+def test_tab_shows_no_events_warning_from_m15():
     v1 = "J1: -> A; k1\nJ2: A -> ; k2\nA = 0\nk1 = 10\nk2 = 0.1\n"
-    app = app_with(v1 + "at time > 20: A = 0")
-    app.button(key="single_run").click().run()
-    assert not any("not applied yet" in w.value for w in app.warning)
-    app = app_with(v1 + "at A > 50: k1 = 0")
-    app.button(key="single_run").click().run()
-    assert any("1 state-triggered event" in w.value and "M15" in w.value for w in app.warning)
+    for event in ("at time > 20: A = 0", "at A > 50: k1 = 0"):
+        app = app_with(v1 + event)
+        app.button(key="single_run").click().run()
+        assert not app.exception
+        assert not any("not applied" in w.value for w in app.warning)
 
 
 def test_tab_empty_model_says_nothing_to_simulate():

@@ -145,11 +145,10 @@ def test_tab_stops_ensemble_at_firing_cap(monkeypatch):
     assert "stopped at the firing limit" in app.error[0].value
 
 
-def test_tab_warns_only_about_state_triggered_events():
-    app = run_in_tab(tab_app(V1 + "\nat time > 5: A = 0"), t_end=10.0)
-    assert not any("not applied yet" in w.value for w in app.warning)
+def test_tab_shows_no_events_warning_from_m15():
     app = run_in_tab(tab_app(V1 + "\nat A > 50: k1 = 0"), t_end=10.0)
-    assert any("state-triggered" in w.value for w in app.warning)
+    assert not app.exception
+    assert not any("not applied" in w.value for w in app.warning)
 
 
 def test_overlays_over_budget_are_thinned_but_means_and_bands_are_not():

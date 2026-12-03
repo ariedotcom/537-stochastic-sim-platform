@@ -35,19 +35,8 @@ def runnable_model(model_text: str) -> CheckedModel | None:
     return checked
 
 
-def state_event_count(checked: CheckedModel) -> int:
-    """How many events are state-triggered ("at A > c"), not yet applied."""
-    return sum(event.trigger != "time" for event in checked.events)
-
-
-def show_model_notes(state_events: int, warnings: list[str]) -> None:
-    """Warnings shown with every result: state-triggered events not applied
-    yet (until M15), and values not used by any reaction."""
-    if state_events:
-        # Fixed-time events are applied from M13; state-triggered ones from M15.
-        st.warning(f"This model has {state_events} state-triggered event"
-                   f"{'s' if state_events > 1 else ''} (such as \"at A > 150\"). These "
-                   "are not applied yet (they are added in milestone M15), so this run "
-                   "ignores them. Events at a fixed time (\"at time > 20\") are applied.")
+def show_model_notes(warnings: list[str]) -> None:
+    """Warnings shown with every result: values not used by any reaction.
+    (All events are applied from M15, so there is no events warning.)"""
     for message in warnings:
         st.warning(message)

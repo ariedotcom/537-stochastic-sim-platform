@@ -98,10 +98,9 @@ def test_same_seed_reproduces_a_run_with_events():
     assert run_to_csv(one) == run_to_csv(two)
 
 
-def test_state_triggered_events_still_ignored_until_m15():
-    plain = single_run(compiled(V1), 30.0, 3)
-    with_state_event = single_run(compiled(V1 + "at A > 50: k1 = 0"), 30.0, 3)
-    assert np.array_equal(plain.counts, with_state_event.counts)
+def test_state_triggered_events_are_applied_from_m15():
+    run = single_run(compiled(V1 + "at A > 50: k1 = 0"), 60.0, 3)
+    assert run.counts[:, 0].max() == 51            # births stop once A passes 50
 
 
 # ---- Hand-checked steps with chosen random numbers -----------------------------------------

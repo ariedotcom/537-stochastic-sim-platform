@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import time
 
+import numpy as np
 import pandas as pd
 import streamlit as st
 
 from stochsim import validation as v
 from stochsim.examples import EXAMPLE_MODEL
-from stochsim.plots import v1_histogram, v2_plot, v3_plot, z_plot
+from stochsim.plots import (v1_histogram, v2_plot, v3_plot, v4_plot, v5_plot, v5_z_plot,
+                            z_plot)
 
 
 def _verdict(passed: bool) -> str:
@@ -120,12 +122,105 @@ def render() -> None:
 
     st.divider()
 
-    # ---- V4, V5 -----------------------------------------------------------
-    st.markdown("### V4 · Null event  ·  V5 · Event correctness")
-    c1, c2 = st.columns(2)
-    c1.button("Run V4", key="val_v4", disabled=True, help="Arrives in milestone M14.")
-    c2.button("Run V5", key="val_v5", disabled=True, help="Arrives in milestone M14.")
-    st.caption("Arrive in milestone M14 (need events, M13).")
+    # ---- V4 ---------------------------------------------------------------
+    st.markdown("### V4 · Null event")
+    st.markdown(
+        f"The V1 model is run {v.V4_RUNS:,} times to t = {v.V4_T_END:g} (Δt = "
+        f"{v.V4_DT:g}) with 49 events that change nothing (at times 1, 2, …, 49, "
+        "k1 is set to itself), and again without events using an independent "
+        "seed. If applying an event disturbed a run in any way, the two would "
+        "differ. **Pass:** the agreement criterion (as in V2): for the means and "
+        f"for the SDs, at least {v.AGREEMENT_WITHIN:.0%} of points have |z| < 2 and "
+        f"none has |z| > {v.AGREEMENT_Z_LIMIT:g}.")
+    st.markdown("**Model used by V4** (the V1 model plus 49 events: "
+                "`at time > 1: k1 = k1` … `at time > 49: k1 = k1`):")
+    with st.expander("Show the full V4 model text"):
+        st.code(v.V4_MODEL.strip(), language=None)
+    if st.button("Run V4", key="val_v4", type="primary",
+                 help="About half a minute: 2 × 1,000 runs."):
+        bar = st.progress(0.0, text="V4: run 0 of 2,000")
+        start = time.perf_counter()
+        state.val_v4_result = (v.run_v4(_progress(bar, "V4")), time.perf_counter() - start)
+        bar.empty()
+    if state.get("val_v4_result"):
+        _show_v4(*state.val_v4_result)
+
+    st.divider()
+
+    # ---- V5 ---------------------------------------------------------------
+    st.markdown("### V5 · Event correctness")
+    st.markdown(
+        f"The V1 model with the event `at time > 20: A = 0` is run {v.V5_RUNS:,} times "
+        f"to t = {v.V5_T_END:g} (Δt = {v.V5_DT:g}). The model is linear, so its mean "
+        "follows the exact ODE solution 100(1 − e^(−0.1t)) before t = 20 and "
+        "100(1 − e^(−0.1(t − 20))) after it; any systematic gap is a bug. **Pass:** "
+        "every run has A = 0 at t = 20, and the mean lies within 2 SE of the ODE at "
+        f"≥ {v.V5_WITHIN:.0%} of points (spec section 6).")
+    _show_model("V5", v.V5_MODEL, "the V1 model plus one event")
+    if st.button("Run V5", key="val_v5", type="primary",
+                 help="About 15 seconds: 1,000 runs."):
+        bar = st.progress(0.0, text="V5: run 0 of 1,000")
+        start = time.perf_counter()
+        state.val_v5_result = (v.run_v5(_progress(bar, "V5")), time.perf_counter() - start)
+        bar.empty()
+    if state.get("val_v5_result"):
+        _show_v5(*state.val_v5_result)
+
+
+def _progress(bar, label):
+    """A progress callback that updates the bar at most 100 times."""
+    last = [-1]
+
+    def update(done, total):
+        if 100 * done // total != last[0]:
+            last[0] = 100 * done // total
+            bar.progress(done / total, text=f"{label}: run {done:,} of {total:,}")
+    return update
+
+
+def _show_v4(result: v.V4Result, seconds: float) -> None:
+    a = result.agreement
+    (m_within, m_worst, _, _), (s_within, s_worst, _, _) = a.mean_summary, a.sd_summary
+    _banner(result.passed, f"means within |z| < 2 at {m_within:.1%} of points, SDs at "
+                           f"{s_within:.1%} ({seconds:.0f} s).")
+    st.plotly_chart(v4_plot(result), key="val_v4_plot", width="stretch")
+    st.caption("Solid line and shaded band: with the 49 events. Dashed line and "
+               "dotted edges: without events. They should lie on top of each other.")
+    st.plotly_chart(z_plot(result), key="val_v4_z", width="stretch")
+    st.caption("z-scores at every time point after 0. Dashed lines: ±2; solid: ±4.")
+    st.dataframe(pd.DataFrame({
+        "Compared": ["means", "SDs"],
+        "Points with |z| < 2": [f"{m_within:.1%}", f"{s_within:.1%}"],
+        "Largest |z|": [f"{m_worst:.2f}", f"{s_worst:.2f}"],
+        "Pass needs": [f"≥ {v.AGREEMENT_WITHIN:.0%} and ≤ {v.AGREEMENT_Z_LIMIT:g}"] * 2,
+        "Result": [_verdict(a.mean_ok), _verdict(a.sd_ok)],
+    }), hide_index=True)
+    st.caption(f"Check that the events really fire: a run with events has "
+               f"{result.event_rows} event rows (one at each of t = 1, …, 49).")
+
+
+def _show_v5(result: v.V5Result, seconds: float) -> None:
+    skipped = int(np.isnan(result.z).sum())
+    used = int((~np.isnan(result.z)).sum())
+    _banner(result.passed, f"{result.runs_zero_at_20:,} of {result.n_runs:,} runs have "
+                           f"A = 0 at t = 20, and the mean is within 2 SE of the ODE at "
+                           f"{result.within:.1%} of points ({seconds:.0f} s).")
+    st.plotly_chart(v5_plot(result), key="val_v5_plot", width="stretch")
+    st.caption("Dark band: mean ± 2 SE (where the mean must lie, compared with the "
+               "dashed exact ODE curve). Light band: the spread of single runs "
+               "(± 1 SD), for orientation.")
+    st.plotly_chart(v5_z_plot(result), key="val_v5_z", width="stretch")
+    st.dataframe(pd.DataFrame({
+        "Check": ["every run has A = 0 at t = 20",
+                  "mean within 2 SE of the ODE"],
+        "Value": [f"{result.runs_zero_at_20:,} of {result.n_runs:,} runs",
+                  f"{result.within:.1%} of {used} points ({skipped} skipped)"],
+        "Pass needs": ["all runs", f"≥ {v.V5_WITHIN:.0%}"],
+        "Result": [_verdict(result.every_run_zero), _verdict(result.within >= v.V5_WITHIN)],
+    }), hide_index=True)
+    st.caption("Skipped points: t = 0 and t = 20, where the mean, the SD and the ODE "
+               "are all exactly 0 (spec section 6, zero denominators; the every-run "
+               "check covers t = 20).")
 
 
 def _show_model(test: str, text: str, description: str) -> None:

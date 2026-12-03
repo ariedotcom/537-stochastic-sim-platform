@@ -361,3 +361,115 @@ def run_v2(reference=None, progress=None) -> V2Result:
     return V2Result(species=model.species, grid=ours.grid, ours_mean=ours.mean,
                     ours_sd=ours.sd, ref_mean=ref_mean, ref_sd=ref_sd,
                     agreement=result, source=source)
+
+
+# ---- V4 Null event --------------------------------------------------------------------
+
+V4_RUNS = 1000
+V4_T_END = 50.0
+V4_DT = 0.5                    # the spec does not give V4's grid; same Δt as V2
+V4_SEED_WITH_EVENTS = 2029
+V4_SEED_WITHOUT = 2030         # an independent seed (spec section 6)
+# 49 events that change nothing: at times 1 ... 49, k1 is set to itself.
+V4_EVENTS = "".join(f"at time > {k}: k1 = k1\n" for k in range(1, 50))
+V4_MODEL = V1_MODEL + V4_EVENTS
+
+
+@dataclass
+class V4Result:
+    species: list[str]
+    grid: np.ndarray
+    with_mean: np.ndarray
+    with_sd: np.ndarray
+    without_mean: np.ndarray
+    without_sd: np.ndarray
+    agreement: Agreement
+    event_rows: int            # rows from events in a sample run (expect 49)
+
+    @property
+    def passed(self) -> bool:
+        return self.agreement.passed
+
+
+def run_v4(progress=None) -> V4Result:
+    """V4 (spec section 6): the V1 model with and without 49 events that change
+    nothing must agree by the agreement criterion. Catches bugs where applying
+    an event disturbs the run (e.g. a lost state or a biased restart)."""
+    with_events = compiled(V4_MODEL)
+    without = compiled(V1_MODEL)
+    half = (lambda d, n: progress(d, 2 * n)) if progress else None
+    second = (lambda d, n: progress(n + d, 2 * n)) if progress else None
+    a = run_ensemble(with_events, V4_RUNS, V4_T_END, V4_DT, V4_SEED_WITH_EVENTS, half)
+    b = run_ensemble(without, V4_RUNS, V4_T_END, V4_DT, V4_SEED_WITHOUT, second)
+    sample = single_run(with_events, V4_T_END, V4_SEED_WITH_EVENTS)
+    event_rows = int(np.sum(np.isin(sample.times, np.arange(1.0, 50.0))))
+    result = agreement(with_events.species, a.grid, a.mean, a.sd, V4_RUNS,
+                       b.mean, b.sd, V4_RUNS)
+    return V4Result(species=with_events.species, grid=a.grid, with_mean=a.mean,
+                    with_sd=a.sd, without_mean=b.mean, without_sd=b.sd,
+                    agreement=result, event_rows=event_rows)
+
+
+# ---- V5 Event correctness -------------------------------------------------------------
+
+V5_RUNS = 1000
+V5_T_END = 60.0
+V5_DT = 0.5                    # the spec does not give V5's grid; same Δt as V2
+V5_SEED = 2031
+V5_MODEL = V1_MODEL + "at time > 20: A = 0\n"
+V5_WITHIN = 0.95               # spec section 6: within 2 SE at >= 95% of points
+
+
+def v5_ode(t: np.ndarray) -> np.ndarray:
+    """The exact mean of the V5 model (spec section 6): 100(1 - e^{-0.1 t})
+    before t = 20, and 100(1 - e^{-0.1 (t - 20)}) from t = 20 on."""
+    t = np.asarray(t, dtype=float)
+    since = np.where(t < 20, t, t - 20)
+    return 100 * (1 - np.exp(-0.1 * since))
+
+
+@dataclass
+class V5Result:
+    grid: np.ndarray
+    mean: np.ndarray           # mean of A at each grid point
+    sd: np.ndarray
+    ode: np.ndarray
+    z: np.ndarray              # (mean - ODE) / SE; NaN where skipped
+    runs_zero_at_20: int       # runs with A = 0 at t = 20
+    n_runs: int
+
+    @property
+    def every_run_zero(self) -> bool:
+        return self.runs_zero_at_20 == self.n_runs
+
+    @property
+    def within(self) -> float:
+        used = self.z[~np.isnan(self.z)]
+        return float(np.mean(np.abs(used) < 2)) if used.size else 1.0
+
+    @property
+    def passed(self) -> bool:
+        return self.every_run_zero and self.within >= V5_WITHIN
+
+
+def judge_v5(grid, mean, sd, n_runs: int, runs_zero_at_20: int) -> V5Result:
+    """Apply the V5 criteria (spec section 6). Separate from run_v5 so the
+    tests can check that a wrong simulator is judged FAIL."""
+    ode = v5_ode(grid)
+    z = _z(np.asarray(mean, dtype=float) - ode, np.asarray(sd, dtype=float) / math.sqrt(n_runs))
+    return V5Result(grid=np.asarray(grid), mean=np.asarray(mean), sd=np.asarray(sd),
+                    ode=ode, z=z, runs_zero_at_20=runs_zero_at_20, n_runs=n_runs)
+
+
+def run_v5(progress=None) -> V5Result:
+    """V5 (spec section 6): the V1 model with "at time > 20: A = 0"."""
+    model = compiled(V5_MODEL)
+    a = model.species.index("A")
+    at_20 = int(round(20 / V5_DT))         # grid index of t = 20
+    zero_count = [0]
+
+    def check(gridded):                    # every run, as it finishes
+        zero_count[0] += int(gridded[at_20, a] == 0)
+
+    result = run_ensemble(model, V5_RUNS, V5_T_END, V5_DT, V5_SEED, progress, check)
+    return judge_v5(result.grid, result.mean[:, a], result.sd[:, a], V5_RUNS, zero_count[0])

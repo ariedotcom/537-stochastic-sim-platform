@@ -132,13 +132,6 @@ def test_tab_v1_button_shows_result(monkeypatch):
     assert any("variance/mean" in b for b in banners)
 
 
-def test_tab_v4_v5_buttons_are_disabled_until_m14():
-    app = AppTest.from_file("../app.py", default_timeout=60).run()
-    for key in ("val_v4", "val_v5"):
-        assert app.button(key=key).disabled
-
-
-
 def test_tab_shows_each_tests_own_model_and_says_model_tab_is_not_used():
     app = AppTest.from_file("../app.py", default_timeout=60).run()
     assert any("do not use the model in the Model tab" in i.value for i in app.info)

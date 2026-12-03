@@ -91,11 +91,14 @@ class EnsembleResult:
 
 
 def run_ensemble(model: CompiledModel, n_runs: int, t_end: float, dt: float,
-                 seed: int, progress=None) -> EnsembleResult:
+                 seed: int, progress=None, each_run=None) -> EnsembleResult:
     """Run N simulations and return their gridded mean and SD (spec section 4).
 
     progress, if given, is called as progress(runs_done, n_runs) after each
     run (the Ensemble tab's progress bar, M9).
+    each_run, if given, is called as each_run(gridded) with every run's
+    gridded values, shape (grid points, species), without keeping them (used
+    by V5 to check every run, M14).
     """
     if n_runs < 2:
         raise ValueError("An ensemble needs at least 2 runs (N ≥ 2), because the "
@@ -125,6 +128,8 @@ def run_ensemble(model: CompiledModel, n_runs: int, t_end: float, dt: float,
                 "end time.")
         gridded = grid_values(run.times, run.counts, grid)
         stats.update(gridded)
+        if each_run is not None:
+            each_run(gridded)
         final_states[n] = run.counts[-1]
         if n < len(overlays):
             overlays[n] = gridded

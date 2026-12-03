@@ -12,9 +12,12 @@ Run from the repository's top folder:
     python checks/seed_study.py m8 --seeds 10    # quicker, fewer seeds
     python checks/seed_study.py v1          # about 8 minutes
     python checks/seed_study.py v2          # about 4 minutes; needs Tellurium
+    python checks/seed_study.py v4          # about 7 minutes
+    python checks/seed_study.py v5          # about 7 minutes
 
 With the default number of seeds, the output must match the tables in
-docs/acceptance/M5.md, M8.md, M10.md and M11.md exactly (same code, same seeds, same
+docs/acceptance/M5.md, M8.md, M10.md and M11.md exactly (V4 and V5 have no
+reference table yet: the team records the first result in M14.md) (same code, same seeds, same
 numbers). With a different number of seeds, the numbers change but should
 still look right (see the notes printed at the end).
 """
@@ -163,7 +166,65 @@ def v2(n_seeds: int) -> None:
           "give) and nearly every pair passes (about 99% are expected to).")
 
 
-STUDIES = {"m5": (m5, 300), "m8": (m8, 40), "v1": (v1, 10), "v2": (v2, 40)}
+def v4(n_seeds: int) -> None:
+    """V4 (M14): V1 model with and without 49 null events, agreement criterion."""
+    from stochsim import validation as val
+    with_events, without = val.compiled(val.V4_MODEL), val.compiled(val.V1_MODEL)
+    rows = []
+    for seed in range(n_seeds):
+        a = run_ensemble(with_events, val.V4_RUNS, val.V4_T_END, val.V4_DT, seed=3000 + seed)
+        b = run_ensemble(without, val.V4_RUNS, val.V4_T_END, val.V4_DT, seed=4000 + seed)
+        ag = val.agreement(without.species, a.grid, a.mean, a.sd, val.V4_RUNS,
+                           b.mean, b.sd, val.V4_RUNS)
+        rows.append((ag.mean_summary[0], ag.sd_summary[0],
+                     max(ag.mean_summary[1], ag.sd_summary[1]), ag.passed))
+        print(f"  seed {seed + 1} of {n_seeds} done", end="\r", flush=True)
+    rows = np.array(rows, dtype=float)
+    print(f"V4 seed study: {n_seeds} seed pairs, {val.V4_RUNS} runs each" + " " * 10)
+    print("| Compared | Points with z within ±2, average | Lowest |")
+    print("| --- | --- | --- |")
+    print(f"| means | {rows[:, 0].mean():.1%} | {rows[:, 0].min():.1%} |")
+    print(f"| SDs | {rows[:, 1].mean():.1%} | {rows[:, 1].min():.1%} |")
+    print(f"\nLargest |z| seen: {rows[:, 2].max():.2f}.")
+    print(f"V4 passed for {int(rows[:, 3].sum())} of {n_seeds} seed pairs (pass marks: "
+          f"≥ {val.AGREEMENT_WITHIN:.0%} within 2, no |z| above {val.AGREEMENT_Z_LIMIT:g}).")
+    print("\nLooks right if: the averages are near 95% and nearly every pair passes. "
+          "The pass marks were calibrated for V2 (500 runs, 5 species); V4 has "
+          "1,000 runs and 1 species, so this study is what confirms them for V4.")
+
+
+def v5(n_seeds: int) -> None:
+    """V5 (M14): V1 model with "at time > 20: A = 0" against the exact ODE."""
+    from stochsim import validation as val
+    model = val.compiled(val.V5_MODEL)
+    at_20 = int(round(20 / val.V5_DT))
+    rows = []
+    for seed in range(n_seeds):
+        zeros = [0]
+
+        def check(gridded):
+            zeros[0] += int(gridded[at_20, 0] == 0)
+
+        r = run_ensemble(model, val.V5_RUNS, val.V5_T_END, val.V5_DT, seed=5000 + seed,
+                         each_run=check)
+        result = val.judge_v5(r.grid, r.mean[:, 0], r.sd[:, 0], val.V5_RUNS, zeros[0])
+        rows.append((result.within, result.every_run_zero, result.passed))
+        print(f"  seed {seed + 1} of {n_seeds} done", end="\r", flush=True)
+    rows = np.array(rows, dtype=float)
+    print(f"V5 seed study: {n_seeds} seeds, {val.V5_RUNS} runs each" + " " * 10)
+    print(f"| Points within 2 SE of the ODE, average | Lowest | Seeds with every run 0 at t = 20 |")
+    print("| --- | --- | --- |")
+    print(f"| {rows[:, 0].mean():.1%} | {rows[:, 0].min():.1%} | {int(rows[:, 1].sum())} of {n_seeds} |")
+    print(f"\nV5 passed for {int(rows[:, 2].sum())} of {n_seeds} seeds "
+          f"(pass mark: ≥ {val.V5_WITHIN:.0%} of points within 2 SE, spec section 6).")
+    print("\nLooks right if: every seed has every run at 0 at t = 20 (this part must "
+          "never fail), and the average is near 95%. Note: if about half the seeds "
+          "fail the 95% mark while the average is near 95%, the simulator is fine and "
+          "the pass mark is the problem (as found for V2; see M14.md).")
+
+
+STUDIES = {"m5": (m5, 300), "m8": (m8, 40), "v1": (v1, 10), "v2": (v2, 40),
+           "v4": (v4, 20), "v5": (v5, 40)}
 
 
 def main() -> None:

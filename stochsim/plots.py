@@ -200,25 +200,26 @@ def v3_plot(result) -> go.Figure:
     return figure
 
 
-def v2_plot(result) -> go.Figure:
-    """V2: mean ± 1 SD of each species, ours (solid line, shaded band) and
-    Tellurium's (dashed line, dotted band edges)."""
+def compare_plot(grid, species, mean1, sd1, label1, mean2, sd2, label2) -> go.Figure:
+    """Two ensembles, mean ± 1 SD of each species: the first as solid lines
+    with shaded bands, the second as dashed lines with dotted band edges.
+    Used by V2 (ours vs Tellurium) and V4 (with vs without events)."""
     colours = qualitative.Plotly
     figure = go.Figure()
-    t = result.grid
-    for i, name in enumerate(result.species):
+    t = grid
+    for i, name in enumerate(species):
         colour = colours[i % len(colours)]
         r, g, b = hex_to_rgb(colour)
-        m, s = result.ours_mean[:, i], result.ours_sd[:, i]
-        figure.add_trace(go.Scatter(x=t, y=m + s, mode="lines", line=dict(width=0),
+        m, s_ = mean1[:, i], sd1[:, i]
+        figure.add_trace(go.Scatter(x=t, y=m + s_, mode="lines", line=dict(width=0),
                                     legendgroup=name, showlegend=False, hoverinfo="skip"))
-        figure.add_trace(go.Scatter(x=t, y=m - s, mode="lines", line=dict(width=0),
+        figure.add_trace(go.Scatter(x=t, y=m - s_, mode="lines", line=dict(width=0),
                                     fill="tonexty", fillcolor=f"rgba({r},{g},{b},0.15)",
                                     legendgroup=name, showlegend=False, hoverinfo="skip"))
-        figure.add_trace(go.Scatter(x=t, y=m, mode="lines", name=f"{name} (ours)",
+        figure.add_trace(go.Scatter(x=t, y=m, mode="lines", name=f"{name} ({label1})",
                                     legendgroup=name, line=dict(color=colour, width=2)))
-        rm, rs = result.ref_mean[:, i], result.ref_sd[:, i]
-        figure.add_trace(go.Scatter(x=t, y=rm, mode="lines", name=f"{name} (Tellurium)",
+        rm, rs = mean2[:, i], sd2[:, i]
+        figure.add_trace(go.Scatter(x=t, y=rm, mode="lines", name=f"{name} ({label2})",
                                     legendgroup=name, line=dict(color=colour, width=2, dash="dash")))
         for edge in (rm + rs, rm - rs):
             figure.add_trace(go.Scatter(x=t, y=edge, mode="lines", legendgroup=name,
@@ -227,6 +228,19 @@ def v2_plot(result) -> go.Figure:
     figure.update_layout(xaxis_title="Time", yaxis_title="Molecule count (mean ± 1 SD)",
                          margin=dict(l=10, r=10, t=30, b=10))
     return figure
+
+
+def v2_plot(result) -> go.Figure:
+    """V2: ours (solid, shaded) against Tellurium (dashed, dotted edges)."""
+    return compare_plot(result.grid, result.species, result.ours_mean, result.ours_sd,
+                        "ours", result.ref_mean, result.ref_sd, "Tellurium")
+
+
+def v4_plot(result) -> go.Figure:
+    """V4: with the 49 null events (solid) against without (dashed)."""
+    return compare_plot(result.grid, result.species, result.with_mean, result.with_sd,
+                        "with 49 events", result.without_mean, result.without_sd,
+                        "without events")
 
 
 def z_plot(result) -> go.Figure:
@@ -246,4 +260,40 @@ def z_plot(result) -> go.Figure:
     for level, dash in ((2, "dash"), (-2, "dash"), (4, "solid"), (-4, "solid")):
         figure.add_hline(y=level, line_dash=dash, line_color="grey", line_width=1)
     figure.update_layout(xaxis_title="Time", yaxis_title="z", margin=dict(l=10, r=10, t=30, b=10))
+    return figure
+
+
+def v5_plot(result) -> go.Figure:
+    """V5: mean of A with a ±2 SE band (SE = SD / sqrt(N)), against the exact
+    ODE solution; plus each run's spread (±1 SD) for orientation."""
+    t, m, sd = result.grid, result.mean, result.sd
+    se = sd / np.sqrt(result.n_runs)
+    figure = go.Figure()
+    figure.add_trace(go.Scatter(x=t, y=m + sd, mode="lines", line=dict(width=0),
+                                showlegend=False, hoverinfo="skip"))
+    figure.add_trace(go.Scatter(x=t, y=m - sd, mode="lines", line=dict(width=0),
+                                fill="tonexty", fillcolor="rgba(99,110,250,0.12)",
+                                name="runs: mean ± 1 SD", hoverinfo="skip"))
+    figure.add_trace(go.Scatter(x=t, y=m + 2 * se, mode="lines", line=dict(width=0),
+                                showlegend=False, hoverinfo="skip"))
+    figure.add_trace(go.Scatter(x=t, y=m - 2 * se, mode="lines", line=dict(width=0),
+                                fill="tonexty", fillcolor="rgba(99,110,250,0.45)",
+                                name="mean ± 2 SE", hoverinfo="skip"))
+    figure.add_trace(go.Scatter(x=t, y=m, mode="lines", name=f"mean of {result.n_runs:,} runs",
+                                line=dict(color="rgb(99,110,250)", width=2)))
+    figure.add_trace(go.Scatter(x=t, y=result.ode, mode="lines", name="exact (ODE)",
+                                line=dict(color="black", width=2, dash="dash")))
+    figure.update_layout(xaxis_title="Time", yaxis_title="A (molecule count)",
+                         margin=dict(l=10, r=10, t=30, b=10))
+    return figure
+
+
+def v5_z_plot(result) -> go.Figure:
+    """V5: (mean − ODE) / SE at every grid point, with the ±2 lines."""
+    figure = go.Figure(go.Scatter(x=result.grid, y=result.z, mode="markers",
+                                  marker=dict(size=5), name="z"))
+    for level in (2, -2):
+        figure.add_hline(y=level, line_dash="dash", line_color="grey", line_width=1)
+    figure.update_layout(xaxis_title="Time", yaxis_title="z = (mean − ODE) / SE",
+                         margin=dict(l=10, r=10, t=30, b=10))
     return figure

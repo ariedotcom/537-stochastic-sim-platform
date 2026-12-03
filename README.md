@@ -38,8 +38,8 @@ stochsim/                  core code, no Streamlit, all testable with pytest
                                  M9 grid limit 10,001 points (team decision)
     export_antimony.py     M11  Antimony export
     export_sbml.py         M12  SBML Level 3 Version 2 export, libsbml check
-    validation.py          M10  tests V1 and V3; M11 V2 and the agreement criterion
-                           M14  V4, V5                             (later)
+    validation.py          M10  tests V1 and V3; M11 V2 and the agreement criterion;
+                                 M14 V4 and V5
     seeds.py               M6   seed box: read or generate a seed
     csv_output.py          M6   single-run CSV; M8 ensemble CSV
     plots.py               M6   step plot (long runs thinned for display);
@@ -49,7 +49,7 @@ ui/                        Streamlit code, one file per tab
     single_run_tab.py      M6   end time, seed, Run, step plot, CSV
     ensemble_tab.py        M9   N, Δt, end time, seed, progress bar, plot, CSV
     run_helpers.py         M9   seed and model checks shared by both run tabs
-    validation_tab.py      M10  one button per test; V1, V3; M11 V2
+    validation_tab.py      M10  one button per test; V1, V3; M11 V2; M14 V4, V5
     export_tab.py          M11  Antimony download; M12 SBML and its report
 tests/                     one test file per milestone
     test_m1_form.py
@@ -67,10 +67,11 @@ tests/                     one test file per milestone
     test_m11_export_v2.py
     test_m12_sbml.py
     test_m13_events.py
+    test_m14_validation.py
     test_app_smoke.py      the app starts without errors
 checks/
     seed_study.py          hand checks: statistical tests over many seeds
-                           (python checks/seed_study.py m5 / m8 / v1 / v2)
+                           (python checks/seed_study.py m5 / m8 / v1 / v2 / v4 / v5)
 validation/
     tellurium_reference.py M11  run locally, writes reference CSV for V2
 docs/
@@ -94,4 +95,5 @@ docs/
 | M10 V1 and V3 from the Validation tab | accepted |
 | M11 Antimony export and V2 | accepted (V2 pass marks recalibrated, team decision) |
 | M12 SBML export | accepted |
-| M13 Fixed-time events | code delivered; awaiting team acceptance |
+| M13 Fixed-time events | accepted |
+| M14 V4 and V5 from the Validation tab | code delivered; awaiting team acceptance and seed studies |

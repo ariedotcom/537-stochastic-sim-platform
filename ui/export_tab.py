@@ -9,6 +9,7 @@ from __future__ import annotations
 import streamlit as st
 
 from stochsim.checker import check_model
+from ui import busy
 from stochsim.examples import EXAMPLE_MODEL
 from stochsim.export_antimony import to_antimony
 from stochsim.export_sbml import check_sbml, to_sbml
@@ -38,7 +39,7 @@ def render() -> None:
                        "is already true at time 0 does not fire at time 0 there. "
                        "See spec section 6.1.")
         st.code(antimony, language=None)
-        st.download_button("Download Antimony (.ant)", data=antimony,
+        st.download_button("Download Antimony (.ant)", data=antimony, disabled=busy.is_busy(),
                            file_name="model.ant", mime="text/plain", key="export_ant",
                            help="Load it in Tellurium with te.loada(open('model.ant').read()).")
 
@@ -48,6 +49,7 @@ def render() -> None:
         report = check_sbml(sbml)
         _show_sbml_report(report)
         st.download_button("Download SBML (.xml)", data=sbml, file_name="model.xml",
+                           disabled=busy.is_busy(),
                            mime="application/xml", key="export_sbml",
                            help="SBML Level 3 Version 2. Load it in Tellurium with "
                                 "te.loadSBMLModel('model.xml').")

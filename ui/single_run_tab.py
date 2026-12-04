@@ -20,6 +20,7 @@ from stochsim import gillespie
 from stochsim.gillespie import single_run
 from stochsim.model import compile_model
 from stochsim.plots import PLOT_ROW_LIMIT, is_thinned, step_plot
+from ui import busy
 from ui.run_helpers import (nothing_can_happen, runnable_model, seed_or_none,
                              show_model_notes)
 
@@ -32,37 +33,49 @@ def render() -> None:
     st.caption("Simulates the model in the Model tab's text box once, "
                "with the Gillespie direct method.")
 
+    locked = busy.is_busy()
     left, right = st.columns(2)
     t_end = left.number_input(
         "End time", key="single_t_end", min_value=0.0, value=DEFAULT_T_END,
+        disabled=locked,
         help="The run goes from time 0 to this time, in the model's time units.")
     seed_text = right.text_input(
-        "Seed (optional)", key="single_seed", value="",
+        "Seed (optional)", key="single_seed", value="", disabled=locked,
         help="A whole number, e.g. 42. The same seed gives exactly the same run. "
              "Leave blank and a seed is chosen for you and shown, so the run "
              "can be repeated.")
 
-    if st.button("Run", key="single_run", type="primary"):
-        _run(state.get("model_text", EXAMPLE_MODEL), t_end, seed_text)
+    if st.button("Run", key="single_run", type="primary", disabled=locked):
+        _start(state.get("model_text", EXAMPLE_MODEL), t_end, seed_text)
+    busy.slot("single", _run)              # long runs show their progress here (M16)
+    busy.stopped_note("single", "The run was stopped before it finished, so there "
+                                "is no result. Press Run to start again.")
 
     result = state.get("single_result")
     if result is not None:
         _show(result)
 
 
-def _run(model_text: str, t_end: float, seed_text: str) -> None:
-    """Check the model, run it, and keep the result (or show what is wrong)."""
+def _start(model_text: str, t_end: float, seed_text: str) -> None:
+    """Run button: check the inputs now (problems are shown straight away),
+    then lock the page and run (ui/busy.py)."""
     state = st.session_state
     state.single_result = None
-
     seed_ok, seed = seed_or_none(seed_text)
     if not seed_ok:
         return
-    checked = runnable_model(model_text)
-    if checked is None:
+    if runnable_model(model_text) is None:
         return
+    busy.request("single", "the single run", model_text=model_text, t_end=t_end,
+                 seed=seed)
 
-    run = single_run(compile_model(checked), t_end, seed)
+
+def _run(model_text: str, t_end: float, seed: int) -> None:
+    """The run itself, with the page locked; keeps the result for the next draw."""
+    state = st.session_state
+    checked = runnable_model(model_text)
+    with st.spinner("Running…"):
+        run = single_run(compile_model(checked), t_end, seed)
     # Each run gets a new number, used in the multiselect's key: a new model
     # may have different species, and an old selection must not carry over.
     state.single_run_number = state.get("single_run_number", 0) + 1
@@ -104,7 +117,7 @@ def _show(result: dict) -> None:
 
     chosen = st.multiselect(
         "Species to plot", options=run.species, default=run.species,
-        key=f"single_species_{result['number']}",
+        key=f"single_species_{result['number']}", disabled=busy.is_busy(),
         help="Choose which species appear in the plot.")
     if chosen:
         st.plotly_chart(step_plot(run, chosen, result["t_end"]),
@@ -121,6 +134,6 @@ def _show(result: dict) -> None:
     st.download_button(
         "Download CSV", data=result["csv"],
         file_name=f"single_run_seed{result['seed']}.csv", mime="text/csv",
-        key="single_csv",
+        key="single_csv", disabled=busy.is_busy(),
         help="Columns: time, then one column per species. One row for the "
              "initial state and one row per reaction firing.")

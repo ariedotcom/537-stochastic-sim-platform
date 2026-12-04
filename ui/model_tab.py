@@ -33,6 +33,7 @@ from stochsim.form import (
     sync_tables,
 )
 from stochsim.checker import CheckedModel, check_model
+from ui import busy
 from stochsim.model import compile_model, propensities, propensity_formula
 from stochsim.parser import format_counts
 
@@ -149,6 +150,7 @@ def render() -> None:
     st.markdown("**Reactions** (one per row)")
     reactions = st.data_editor(
         state.reactions_df,
+        disabled=busy.is_busy(),
         key="reactions_editor",
         num_rows="dynamic",
         hide_index=True,
@@ -173,6 +175,7 @@ def render() -> None:
     st.markdown("**Species**")
     species = st.data_editor(
         state.species_df,
+        disabled=busy.is_busy(),
         key=f"species_editor_{version}",
         num_rows="dynamic",
         hide_index=True,
@@ -190,6 +193,7 @@ def render() -> None:
     st.markdown("**Rate constants**")
     constants = st.data_editor(
         state.constants_df,
+        disabled=busy.is_busy(),
         key=f"constants_editor_{version}",
         num_rows="dynamic",
         hide_index=True,
@@ -204,6 +208,7 @@ def render() -> None:
     st.markdown("**Events** (one per row)")
     events = st.data_editor(
         state.events_df,
+        disabled=busy.is_busy(),
         key="events_editor",
         num_rows="dynamic",
         hide_index=True,
@@ -227,7 +232,7 @@ def render() -> None:
         state.tables_version += 1
         st.rerun()
 
-    if st.button("Generate model text", type="primary",
+    if st.button("Generate model text", type="primary", disabled=busy.is_busy(),
                  help="Write the form's model into the text box below (replaces its contents)."):
         # Allowed because the text box below has not been drawn yet in this run.
         # From now on, also flag rows whose rate constant is missing even if
@@ -253,9 +258,10 @@ def render() -> None:
                "out of your own models.")
     st.text_area(
         "Model text", key="model_text", height=360, label_visibility="collapsed",
+        disabled=busy.is_busy(),
         help="Model language of spec section 2. Editing this text does not change the form.")
 
-    if st.button("Check model", key="check_model",
+    if st.button("Check model", key="check_model", disabled=busy.is_busy(),
                  help="Read the model text, check it, and show what was understood."):
         state.last_check = (state.model_text, check_model(state.model_text))
     # Keep showing the result until the text is edited.

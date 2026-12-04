@@ -50,6 +50,7 @@ ui/                        Streamlit code, one file per tab
     model_tab.py           M1   form + text box; M2-4 Check model
     single_run_tab.py      M6   end time, seed, Run, step plot, CSV
     ensemble_tab.py        M9   N, Δt, end time, seed, progress bar, plot, CSV
+    busy.py                M16  long jobs lock the page; Stop button
     run_helpers.py         M9   seed and model checks shared by both run tabs;
                                  M16 "no reaction can fire" note
     validation_tab.py      M10  one button per test; V1, V3; M11 V2; M14 V4, V5
@@ -73,6 +74,7 @@ tests/                     one test file per milestone
     test_m14_validation.py
     test_m15_state_events.py
     test_m16_edge_cases.py
+    test_m16_locking.py
     test_app_smoke.py      the app starts without errors
 checks/
     seed_study.py          hand checks: statistical tests over many seeds

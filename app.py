@@ -6,10 +6,12 @@ Spec section 5: one page, five tabs. Tabs fill in milestone by milestone.
 
 import streamlit as st
 
-from ui import ensemble_tab, export_tab, model_tab, single_run_tab, validation_tab
+from ui import busy, ensemble_tab, export_tab, model_tab, single_run_tab, validation_tab
 
 st.set_page_config(page_title="Stochastic Simulation Platform", layout="wide")
 st.title("Stochastic Simulation Platform")
+busy.begin_page()   # long jobs lock the page (ui/busy.py, M16)
+busy.banner()
 
 with st.expander("How to use this app", expanded=False):
     st.markdown(
@@ -46,3 +48,7 @@ with tab_validation:
 
 with tab_export:
     export_tab.render()
+
+# Run a job that a Run button asked for, now that every tab is drawn
+# (locked). See ui/busy.py.
+busy.run_pending()

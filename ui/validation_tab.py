@@ -16,6 +16,7 @@ import streamlit as st
 
 from stochsim import validation as v
 from stochsim.examples import EXAMPLE_MODEL
+from ui import busy
 from stochsim.plots import (v1_histogram, v2_plot, v3_plot, v4_plot, v5_plot, v5_z_plot,
                             z_plot)
 
@@ -30,6 +31,7 @@ def _banner(passed: bool, text: str) -> None:
 
 def render() -> None:
     state = st.session_state
+    locked = busy.is_busy()
     st.subheader("Validation")
     st.caption("Each test checks the simulator against known results (spec "
                "section 6). Tests use their own fixed models and seeds, so they "
@@ -47,19 +49,12 @@ def render() -> None:
         f"**Pass:** |variance/mean − 1| < {v.V1_RATIO_LIMIT:.3f} and "
         f"|mean − 100| < {v.V1_MEAN_LIMIT}.")
     _show_model("V1", v.V1_MODEL, "the V1 model from spec section 6")
-    if st.button("Run V1", key="val_v1", type="primary",
+    if st.button("Run V1", key="val_v1", type="primary", disabled=locked,
                  help="About a minute: 1,000 runs to t = 200."):
-        bar = st.progress(0.0, text="V1: run 0 of 1,000")
-        last = [-1]
-
-        def progress(done, total):
-            if 100 * done // total != last[0]:
-                last[0] = 100 * done // total
-                bar.progress(done / total, text=f"V1: run {done:,} of {total:,}")
-
-        start = time.perf_counter()
-        state.val_v1_result = (v.run_v1(progress), time.perf_counter() - start)
-        bar.empty()
+        state.val_v1_result = None
+        busy.request("v1", "V1")
+    busy.slot("v1", _run_v1)
+    busy.stopped_note("v1", "V1 was stopped before it finished. Press Run V1 to start again.")
     if state.get("val_v1_result"):
         _show_v1(*state.val_v1_result)
 
@@ -85,7 +80,8 @@ def render() -> None:
         st.caption("Tellurium is not installed here (it is not on the public app). "
                    "Run `python validation/tellurium_reference.py` on a computer with "
                    "Tellurium and upload the `tellurium_reference.csv` it writes.")
-        upload = st.file_uploader("Tellurium reference CSV", type=["csv"], key="val_v2_csv")
+        upload = st.file_uploader("Tellurium reference CSV", type=["csv"], key="val_v2_csv",
+                                  disabled=locked)
         ready = upload is not None
         if upload is not None:
             try:
@@ -94,10 +90,12 @@ def render() -> None:
             except (ValueError, UnicodeDecodeError) as problem:
                 st.error(f"This file cannot be used: {problem}")
                 ready = False
-    if st.button("Run V2", key="val_v2", type="primary", disabled=not ready,
+    if st.button("Run V2", key="val_v2", type="primary", disabled=not ready or locked,
                  help="About 10 seconds."):
-        start = time.perf_counter()
-        state.val_v2_result = (v.run_v2(reference), time.perf_counter() - start)
+        state.val_v2_result = None
+        busy.request("v2", "V2", reference=reference)
+    busy.slot("v2", _run_v2)
+    busy.stopped_note("v2", "V2 was stopped before it finished. Press Run V2 to start again.")
     if state.get("val_v2_result"):
         _show_v2(*state.val_v2_result)
 
@@ -114,9 +112,12 @@ def render() -> None:
         "different CSV, for the single run and for the ensemble.")
     _show_model("V3", EXAMPLE_MODEL, "the spec's example model (the same text the "
                 "Model tab starts with)")
-    if st.button("Run V3", key="val_v3", type="primary", help="A few seconds."):
-        start = time.perf_counter()
-        state.val_v3_result = (v.run_v3(), time.perf_counter() - start)
+    if st.button("Run V3", key="val_v3", type="primary", disabled=locked,
+                 help="A few seconds."):
+        state.val_v3_result = None
+        busy.request("v3", "V3")
+    busy.slot("v3", _run_v3)
+    busy.stopped_note("v3", "V3 was stopped before it finished. Press Run V3 to start again.")
     if state.get("val_v3_result"):
         _show_v3(*state.val_v3_result)
 
@@ -136,12 +137,12 @@ def render() -> None:
                 "`at time > 1: k1 = k1` … `at time > 49: k1 = k1`):")
     with st.expander("Show the full V4 model text"):
         st.code(v.V4_MODEL.strip(), language=None)
-    if st.button("Run V4", key="val_v4", type="primary",
+    if st.button("Run V4", key="val_v4", type="primary", disabled=locked,
                  help="About half a minute: 2 × 1,000 runs."):
-        bar = st.progress(0.0, text="V4: run 0 of 2,000")
-        start = time.perf_counter()
-        state.val_v4_result = (v.run_v4(_progress(bar, "V4")), time.perf_counter() - start)
-        bar.empty()
+        state.val_v4_result = None
+        busy.request("v4", "V4")
+    busy.slot("v4", _run_v4)
+    busy.stopped_note("v4", "V4 was stopped before it finished. Press Run V4 to start again.")
     if state.get("val_v4_result"):
         _show_v4(*state.val_v4_result)
 
@@ -157,14 +158,51 @@ def render() -> None:
         "every run has A = 0 at t = 20, and the mean lies within 2 SE of the ODE at "
         f"≥ {v.V5_WITHIN:.0%} of points (spec section 6).")
     _show_model("V5", v.V5_MODEL, "the V1 model plus one event")
-    if st.button("Run V5", key="val_v5", type="primary",
+    if st.button("Run V5", key="val_v5", type="primary", disabled=locked,
                  help="About 15 seconds: 1,000 runs."):
-        bar = st.progress(0.0, text="V5: run 0 of 1,000")
-        start = time.perf_counter()
-        state.val_v5_result = (v.run_v5(_progress(bar, "V5")), time.perf_counter() - start)
-        bar.empty()
+        state.val_v5_result = None
+        busy.request("v5", "V5")
+    busy.slot("v5", _run_v5)
+    busy.stopped_note("v5", "V5 was stopped before it finished. Press Run V5 to start again.")
     if state.get("val_v5_result"):
         _show_v5(*state.val_v5_result)
+
+
+# ---- The tests themselves, run with the page locked (ui/busy.py, M16) ------------
+
+def _timed(key: str, run) -> None:
+    """Run a test, keeping (result, seconds) in st.session_state[key]."""
+    start = time.perf_counter()
+    result = run()
+    st.session_state[key] = (result, time.perf_counter() - start)
+
+
+def _run_v1() -> None:
+    bar = st.progress(0.0, text="V1: run 0 of 1,000")
+    _timed("val_v1_result", lambda: v.run_v1(_progress(bar, "V1")))
+    bar.empty()
+
+
+def _run_v2(reference) -> None:
+    with st.spinner("V2: running both simulators…"):
+        _timed("val_v2_result", lambda: v.run_v2(reference))
+
+
+def _run_v3() -> None:
+    with st.spinner("V3: running…"):
+        _timed("val_v3_result", v.run_v3)
+
+
+def _run_v4() -> None:
+    bar = st.progress(0.0, text="V4: run 0 of 2,000")
+    _timed("val_v4_result", lambda: v.run_v4(_progress(bar, "V4")))
+    bar.empty()
+
+
+def _run_v5() -> None:
+    bar = st.progress(0.0, text="V5: run 0 of 1,000")
+    _timed("val_v5_result", lambda: v.run_v5(_progress(bar, "V5")))
+    bar.empty()
 
 
 def _progress(bar, label):

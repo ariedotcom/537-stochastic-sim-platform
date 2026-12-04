@@ -63,7 +63,7 @@ def render() -> None:
                    "will take a long time.** For comparison, 10,000 runs of a small "
                    "model take about 2 minutes, so this may take "
                    f"{int(n_runs) / 10_000 * 2:,.0f} minutes or more. The progress bar "
-                   "shows how far it has got.")
+                   "shows current run status.")
 
     if st.button("Run", key="ens_run", type="primary", disabled=locked):
         _start(state.get("model_text", EXAMPLE_MODEL), int(n_runs), dt, t_end, seed_text)

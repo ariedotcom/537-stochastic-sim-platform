@@ -142,7 +142,8 @@ def render() -> None:
     state = st.session_state
     version = state.tables_version
 
-    st.subheader("Enter a model with the form")
+    st.subheader('Enter a model with the form, or enter one directly into the '
+                 '"Model text" box below')
     st.caption("Fill in the tables, then press **Generate model text**. "
                "Species and rate constants typed into a reaction are added "
                "to their tables automatically.")

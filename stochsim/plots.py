@@ -109,6 +109,12 @@ def step_plot(run: Run, species: list[str], t_end: float) -> go.Figure:
     return figure
 
 
+# Ensemble plot gridlines (team request, M16): every 5 time units, unless
+# that would be more than 200 lines.
+GRID_EVERY = 5
+MAX_GRIDLINES = 200
+
+
 def ensemble_plot(result, species: list[str], overlay_runs: int = 0) -> go.Figure:
     """Mean of each chosen species with a shaded ±1 SD band (spec section 5).
 
@@ -156,7 +162,15 @@ def ensemble_plot(result, species: list[str], overlay_runs: int = 0) -> go.Figur
         xaxis_title="Time", yaxis_title="Molecule count (mean ± 1 SD)",
         legend_title="Species", hovermode="x unified",
         margin=dict(l=10, r=10, t=30, b=10))
-    figure.update_xaxes(range=[0, float(grid[-1])])
+    # Vertical gridlines as well as horizontal ones, so time values can be read
+    # off the ensemble plot (team request, M16): one every GRID_EVERY time
+    # units, as minor gridlines, so the axis labels stay automatic and
+    # uncrowded. For very long end times that would be a solid block of
+    # lines, so above MAX_GRIDLINES the automatic gridlines are used instead.
+    t_end = float(grid[-1])
+    figure.update_xaxes(range=[0, t_end], showgrid=True)
+    if 0 < t_end / GRID_EVERY <= MAX_GRIDLINES:
+        figure.update_xaxes(minor=dict(dtick=GRID_EVERY, tick0=0, showgrid=True))
     return figure
 
 

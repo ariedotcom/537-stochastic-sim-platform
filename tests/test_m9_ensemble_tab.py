@@ -166,3 +166,17 @@ def test_overlays_over_budget_are_thinned_but_means_and_bands_are_not():
         assert min(trace.y) == run.min() and max(trace.y) == run.max()   # peaks kept
     means = [t for t in figure.data if t.showlegend is not False]
     assert all(len(t.x) == 10_001 for t in means)
+
+
+
+def test_ensemble_plot_has_vertical_gridlines_every_5():
+    # Team request (M16): vertical gridlines every 5 time units.
+    xaxis = ensemble_plot(ensemble(t_end=20.0), ["A"]).layout.xaxis
+    assert xaxis.showgrid is True
+    assert xaxis.minor.showgrid is True and xaxis.minor.dtick == 5 and xaxis.minor.tick0 == 0
+
+
+def test_very_long_end_time_falls_back_to_automatic_gridlines():
+    # 2,000 lines every 5 units would be a solid block: automatic ones instead.
+    xaxis = ensemble_plot(ensemble(n=2, t_end=10_000.0, dt=10.0), ["A"]).layout.xaxis
+    assert xaxis.showgrid is True and xaxis.minor.dtick is None

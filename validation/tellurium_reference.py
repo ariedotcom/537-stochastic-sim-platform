@@ -1,42 +1,124 @@
-"""Tellurium reference for V2 (spec section 6). Run locally by the team.
+"""Tellurium reference for validation test V2 (Stochastic Simulation Platform).
 
-Exports the V2 model with our Antimony exporter, loads it with te.loada, sets
-the Gillespie seed once, runs r.reset(); r.gillespie(0, 50, 101) 500 times,
-and writes the gridded means and SDs as a CSV in the same format as our
-ensemble CSV. Upload that file in the app's Validation tab (V2) when the app
-cannot call Tellurium itself (e.g. on Streamlit Community Cloud).
+A standalone script: it needs only Tellurium (which installs NumPy), not the
+rest of the platform's code, so it can be downloaded from the app's
+Validation tab and run anywhere.
+
+What it does (spec section 6, V2): loads the V2 model into Tellurium with
+te.loada, sets the Gillespie seed once, runs r.reset(); r.gillespie(0, 50, 101)
+500 times, and writes the means and standard deviations at times 0, 0.5, ...,
+50 to tellurium_reference.csv, in the same format as the platform's ensemble
+CSV. Upload that file in the app: Validation tab, V2.
+
+How to run it (in a Terminal, in the folder where this file is):
 
     pip install tellurium
-    python validation/tellurium_reference.py          # writes tellurium_reference.csv
+    python tellurium_reference.py
+
+It takes about half a minute and writes tellurium_reference.csv in the same
+folder. The same settings give the same file every time on the same computer
+and Tellurium version.
 """
 
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # find stochsim
+# ---- Settings: must match V2 in the platform (stochsim/validation.py) -----------------
+RUNS = 500
+T_END = 50.0
+DT = 0.5
+SEED = 2028                  # the Tellurium ensemble's seed (set once, before all runs)
+SPECIES = ["A", "B", "C", "D", "X"]
+OUTPUT = "tellurium_reference.csv"
 
-from stochsim.checker import check_model                  # noqa: E402
-from stochsim.csv_output import ensemble_to_csv          # noqa: E402
-from stochsim.ensemble import EnsembleResult             # noqa: E402
-from stochsim.export_antimony import to_antimony         # noqa: E402
-from stochsim.validation import (V2_DT, V2_MODEL, V2_RUNS, V2_T_END,   # noqa: E402
-                                 V2_TELLURIUM_SEED, tellurium_reference)
+# The V2 model (the spec's example model) as the platform's Antimony export
+# writes it. Each rate law is the platform's mass-action propensity, so
+# Tellurium simulates exactly the same model.
+ANTIMONY = """\
+// Exported by the Stochastic Simulation Platform.
+// Rate laws are the mass-action propensities of the platform
+// (molecule counts in a compartment of size 1).
+
+compartment default_compartment = 1;
+substanceOnly species A in default_compartment, B in default_compartment, C in default_compartment, D in default_compartment, $X in default_compartment;
+
+// Reactions
+J1: A + B -> C; k1*A*B;
+J2: C -> A + B; k2*C;
+J3: 2 A -> D; k3*A*(A-1)/2;
+J4: -> A; k4;
+J5: D ->; k5*D;
+J6: $X -> A; k6*X;
+
+// Initial amounts (molecule counts)
+A = 100;
+B = 50;
+C = 0;
+D = 0;
+X = 10;
+
+// Rate constants
+k1 = 0.001;
+k2 = 0.1;
+k3 = 0.0005;
+k4 = 2;
+k5 = 0.05;
+k6 = 0.2;
+"""
 
 
-def main() -> None:
-    checked = check_model(V2_MODEL)
-    species = checked.species
-    print(f"Running {V2_RUNS} Tellurium Gillespie runs to t = {V2_T_END:g} "
-          f"(seed {V2_TELLURIUM_SEED}) …")
-    grid, mean, sd = tellurium_reference(
-        to_antimony(checked), species,
-        progress=lambda d, n: print(f"  run {d} of {n}", end="\r", flush=True))
-    result = EnsembleResult(species=species, grid=grid, mean=mean, sd=sd,
-                            n_runs=V2_RUNS, seed=V2_TELLURIUM_SEED, t_end=V2_T_END,
-                            dt=V2_DT, final_states=None, overlays=None)
-    out = Path("tellurium_reference.csv")
-    out.write_text(ensemble_to_csv(result))
-    print(f"\nWrote {out.resolve()}")
+def simulate():
+    """RUNS Gillespie runs read off at times 0, DT, ..., T_END.
+
+    Returns (times, means, sds); means and sds have one row per time and one
+    column per species, in the order of SPECIES. SDs divide by RUNS - 1.
+    """
+    import numpy as np
+    import tellurium as te
+
+    points = int(round(T_END / DT)) + 1
+    r = te.loada(ANTIMONY)
+    r.setIntegrator("gillespie")
+    r.getIntegrator().setValue("seed", SEED)
+    selections = ["time"] + SPECIES
+    runs = np.empty((RUNS, points, len(SPECIES)))
+    for n in range(RUNS):
+        r.reset()
+        out = np.array(r.gillespie(0, T_END, points, selections=selections))
+        runs[n] = out[:, 1:]
+        print(f"  run {n + 1} of {RUNS}", end="\r", flush=True)
+    print()
+    return out[:, 0], runs.mean(axis=0), runs.std(axis=0, ddof=1)
+
+
+def to_csv(times, means, sds):
+    """The platform's ensemble CSV format: header time,A_mean,A_sd,..., then one
+    row per time. Times are written rounded to 12 significant digits ("0.5",
+    not "0.5000000000001"); means and SDs exactly (repr)."""
+    header = ["time"]
+    for name in SPECIES:
+        header += [f"{name}_mean", f"{name}_sd"]
+    lines = [",".join(header)]
+    for j, t in enumerate(times.tolist()):
+        cells = [repr(float(f"{t:.12g}"))]
+        for s in range(len(SPECIES)):
+            cells += [repr(float(means[j, s])), repr(float(sds[j, s]))]
+        lines.append(",".join(cells))
+    return "\n".join(lines) + "\n"
+
+
+def main():
+    try:
+        import tellurium  # noqa: F401
+    except ImportError:
+        sys.exit("Tellurium is not installed. Install it with:  pip install tellurium")
+    print(f"Running {RUNS} Tellurium Gillespie runs of the V2 model to t = {T_END:g} "
+          f"(seed {SEED}) ...")
+    times, means, sds = simulate()
+    out = Path(OUTPUT)
+    out.write_text(to_csv(times, means, sds))
+    print(f"Wrote {out.resolve()}")
+    print("Upload this file in the app: Validation tab, V2.")
 
 
 if __name__ == "__main__":

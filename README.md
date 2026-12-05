@@ -4,7 +4,7 @@ BIOEN 537 term project (Angela Wei, Arie Lin-Goldstein). A Streamlit web app
 that simulates mass-action reaction models with the Gillespie direct method.
 The full specification is in `docs/specification_v3.md`.
 
-**Public app:** https://welchescheeses-stochastic-sim-platform.streamlit.app/
+**Public app:** _link to be added after deployment (docs/DEPLOY.md)_
 
 ## Run it locally
 
@@ -80,7 +80,8 @@ checks/
     seed_study.py          hand checks: statistical tests over many seeds
                            (python checks/seed_study.py m5 / m8 / v1 / v2 / v4 / v5)
 validation/
-    tellurium_reference.py M11  run locally, writes reference CSV for V2
+    tellurium_reference.py M11  standalone script (needs only Tellurium): writes
+                                 the reference CSV for V2; downloadable in the app
 docs/
     specification_v3.md
     DEPLOY.md              M16  how to deploy on Streamlit Community Cloud

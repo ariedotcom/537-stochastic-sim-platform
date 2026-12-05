@@ -45,8 +45,9 @@ name, look for the closest match, or see Streamlit's own deployment guide
 - [ ] Export tab shows "0 errors" for the SBML (this confirms python-libsbml
   installed).
 - [ ] Validation tab: V1, V3, V4 and V5 run. V2 asks for the reference CSV
-  (Tellurium is not installed on the public app); uploading the file from
-  `validation/tellurium_reference.py` runs it.
+  (Tellurium is not installed on the public app). Its "Download
+  tellurium_reference.py" button gives a standalone script; run it on a
+  computer with Tellurium and upload the CSV it writes to run V2.
 - [ ] Record the public link in the README and the final report.
 
 ## If something goes wrong

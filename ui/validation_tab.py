@@ -9,6 +9,7 @@ in st.session_state, so they stay on screen while other tabs are used.
 from __future__ import annotations
 
 import time
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -77,9 +78,9 @@ def render() -> None:
         st.caption("Tellurium is installed here, so V2 runs it directly.")
         ready = True
     else:
-        st.caption("Tellurium is not installed here (it is not on the public app). "
-                   "Run `python validation/tellurium_reference.py` on a computer with "
-                   "Tellurium and upload the `tellurium_reference.csv` it writes.")
+        st.caption("Tellurium is not installed here (it is not on the public app), "
+                   "so V2 needs a reference file made on a computer with Tellurium:")
+        _reference_script_help(locked)
         upload = st.file_uploader("Tellurium reference CSV", type=["csv"], key="val_v2_csv",
                                   disabled=locked)
         ready = upload is not None
@@ -259,6 +260,29 @@ def _show_v5(result: v.V5Result, seconds: float) -> None:
     st.caption("Skipped points: t = 0 and t = 20, where the mean, the SD and the ODE "
                "are all exactly 0 (spec section 6, zero denominators; the every-run "
                "check covers t = 20).")
+
+
+# The standalone script that makes V2's reference CSV (runs without the rest of
+# this code, so users can download it and run it with Tellurium).
+REFERENCE_SCRIPT = Path(__file__).resolve().parent.parent / "validation" / "tellurium_reference.py"
+
+
+def _reference_script_help(locked: bool) -> None:
+    """Steps, a download button and a copyable view of the reference script."""
+    st.markdown(
+        "1. Download the script below (or copy it into a file named "
+        "`tellurium_reference.py`).\n"
+        "2. On a computer with Python, in a Terminal, in the folder with the script: "
+        "`pip install tellurium`, then `python tellurium_reference.py` (about half a "
+        "minute). It needs nothing else from this app.\n"
+        "3. Upload the `tellurium_reference.csv` it writes here, then press **Run V2**.")
+    script = REFERENCE_SCRIPT.read_text()
+    st.download_button("Download tellurium_reference.py", data=script,
+                       file_name="tellurium_reference.py", mime="text/x-python",
+                       key="val_v2_script", disabled=locked,
+                       help="A standalone Python script; it needs only Tellurium.")
+    with st.expander("Show the script (copy button at its top right)"):
+        st.code(script, language="python")
 
 
 def _show_model(test: str, text: str, description: str) -> None:

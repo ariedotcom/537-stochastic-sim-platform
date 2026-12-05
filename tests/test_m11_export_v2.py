@@ -169,7 +169,7 @@ def test_validation_tab_without_tellurium_asks_for_upload(monkeypatch):
     monkeypatch.setattr(v, "tellurium_available", lambda: False)
     app = AppTest.from_file("../app.py", default_timeout=60).run()
     assert app.button(key="val_v2").disabled                 # needs the CSV first
-    assert any("tellurium_reference.py" in c.value for c in app.caption)
+    assert any("reference file" in c.value for c in app.caption)
 
 
 @needs_tellurium
@@ -187,3 +187,67 @@ def test_export_tab_with_model_errors_gives_short_note_only():
     assert not app.exception
     assert any("cannot be exported" in w.value for w in app.warning)
     assert len(app.error) == 0           # the full error list stays in the Model tab
+
+
+
+# ---- Standalone reference script (team request) -----------------------------------------
+
+import subprocess
+import sys
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent.parent / "validation" / "tellurium_reference.py"
+
+
+def load_script():
+    """The script as a module, without running it."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("tellurium_reference", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_script_imports_nothing_from_the_platform():
+    text = SCRIPT.read_text()
+    assert "stochsim" not in text.replace("stochsim/validation.py", "")
+    assert "sys.path" not in text
+
+
+def test_script_model_and_settings_match_v2():
+    # The embedded Antimony text is exactly what the exporter writes for V2,
+    # and the settings are V2's, so the script cannot drift from the app.
+    script = load_script()
+    checked = check_model(v.V2_MODEL)
+    assert script.ANTIMONY == to_antimony(checked)
+    assert script.SPECIES == checked.species
+    assert (script.RUNS, script.T_END, script.DT, script.SEED) == (
+        v.V2_RUNS, v.V2_T_END, v.V2_DT, v.V2_TELLURIUM_SEED)
+
+
+def test_script_csv_format_matches_the_ensemble_csv():
+    script = load_script()
+    model = compile_model(check_model(v.V2_MODEL))
+    result = run_ensemble(model, 20, v.V2_T_END, v.V2_DT, seed=5)
+    assert script.to_csv(result.grid, result.mean, result.sd) == ensemble_to_csv(result)
+
+
+@needs_tellurium
+def test_script_runs_alone_and_its_csv_is_accepted(tmp_path):
+    # Run a copy in an empty folder, isolated from this repository (-I).
+    copy = tmp_path / "tellurium_reference.py"
+    copy.write_text(SCRIPT.read_text())
+    subprocess.run([sys.executable, "-I", copy.name], cwd=tmp_path, check=True,
+                   capture_output=True, timeout=300)
+    text = (tmp_path / "tellurium_reference.csv").read_text()
+    reference = v.read_reference_csv(text, compile_model(check_model(v.V2_MODEL)).species)
+    assert v.run_v2(reference).passed
+
+
+def test_validation_tab_offers_the_script(monkeypatch):
+    monkeypatch.setattr(v, "tellurium_available", lambda: False)
+    app = AppTest.from_file("../app.py", default_timeout=60).run()
+    assert not app.exception
+    # copyable view (st.code drops the final newline)
+    assert any(c.value == SCRIPT.read_text().rstrip("\n") for c in app.code)
+    assert any(e.label.startswith("Show the script") for e in app.expander)

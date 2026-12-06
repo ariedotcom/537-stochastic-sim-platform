@@ -142,13 +142,29 @@ def test_tab_shows_each_tests_own_model_and_says_model_tab_is_not_used():
 
 
 def test_v3_ensemble_figure_two_seed_42_means_coincide(v3):
-    # Team request: V3 shows the ensembles as well as the single runs.
-    band_top, band_bottom, first, second, other = v3_ensemble_plot(v3).data
+    # Team request: V3 shows the ensembles as well as the single runs, each
+    # ensemble with its ± 1 SD band.
+    traces = {t.name: t for t in v3_ensemble_plot(v3).data if t.name}
+    first, second, other = (traces[f"{n}: mean"] for n in
+                            ("Seed 42 (first run)", "Seed 42 (second run)", "Seed 43"))
     assert list(first.y) == list(second.y) and list(first.x) == list(second.x)
     assert list(first.y) != list(other.y)
     assert len(first.x) == int(v.V3_ENSEMBLE_T_END / v.V3_ENSEMBLE_DT) + 1
     a = v3.ensembles[0].species.index("A")
     assert list(first.y) == v3.ensembles[0].mean[:, a].tolist()
+
+
+def test_v3_ensemble_figure_has_a_band_for_each_ensemble(v3):
+    figure = v3_ensemble_plot(v3)
+    bands = [t for t in figure.data if t.name and t.name.endswith("± 1 SD")]
+    assert [t.name for t in bands] == ["Seed 42 (first run): ± 1 SD",
+                                       "Seed 42 (second run): ± 1 SD", "Seed 43: ± 1 SD"]
+    assert all(t.fill == "tonexty" for t in bands)
+    assert bands[1].fillpattern.shape == "x"                  # cross-hatched
+    assert bands[2].fillcolor == "rgba(0,160,120,0.15)"        # green, like its line
+    # The two seed-42 bands are identical (same edges).
+    lower = [t.y for t in bands]
+    assert list(lower[0]) == list(lower[1]) != list(lower[2])
 
 
 def test_tab_v3_shows_both_figures():
@@ -157,3 +173,9 @@ def test_tab_v3_shows_both_figures():
     assert not app.exception
     shown = [m.value for m in app.markdown]
     assert "**Single runs**" in shown and any(s.startswith("**Ensembles**") for s in shown)
+
+
+
+def test_v3_ensemble_legend_lists_means_then_bands(v3):
+    named = sorted((t for t in v3_ensemble_plot(v3).data if t.name), key=lambda t: t.legendrank)
+    assert [t.name.split(": ")[1] for t in named] == ["mean"] * 3 + ["± 1 SD"] * 3

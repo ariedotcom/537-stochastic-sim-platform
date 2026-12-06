@@ -345,10 +345,12 @@ def _show_v3(result: v.V3Result, seconds: float) -> None:
                "seed 43 differs.")
     st.markdown(f"**Ensembles** ({v.V3_ENSEMBLE_RUNS} runs each)")
     st.plotly_chart(v3_ensemble_plot(result), key="val_v3_ens_plot", width="stretch")
-    st.caption("Mean of species A in the three ensembles; the shaded band is the first "
-               "seed-42 ensemble's ± 1 SD. The two seed-42 means lie exactly on top of "
-               "each other; seed 43's differs, though less than the single runs do, "
-               "because averaging over runs smooths out chance.")
+    st.caption("Mean of species A in the three ensembles, each with its ± 1 SD band: "
+               "blue shading and red cross-hatching for the two seed-42 ensembles, "
+               "green shading for seed 43. The two seed-42 means and bands lie exactly "
+               "on top of each other (the hatching sits precisely over the blue); "
+               "seed 43's differ, though less than the single runs do, because "
+               "averaging over runs smooths out chance.")
     rows = []
     for kind, checks in (("Single run", result.single), ("Ensemble", result.ensemble)):
         for n, check in enumerate(checks):

@@ -217,24 +217,32 @@ def v3_plot(result) -> go.Figure:
 
 
 def v3_ensemble_plot(result) -> go.Figure:
-    """V3: mean of species A in the three ensembles, with the first seed-42
-    ensemble's ±1 SD band. The two seed-42 means should lie exactly on top
-    of each other; seed 43's should differ (a little: means vary less than
-    single runs)."""
+    """V3: mean of species A in the three ensembles, each with its ± 1 SD band:
+    first seed-42 run shaded blue, second seed-42 run cross-hatched red (it
+    should lie exactly over the blue), seed 43 shaded green. The two seed-42
+    means should coincide; seed 43's should differ (a little: means vary
+    less than single runs)."""
+    bands = [dict(fillcolor="rgba(99,110,250,0.15)"),
+             dict(fillcolor="rgba(0,0,0,0)",
+                  fillpattern=dict(shape="x", fgcolor="rgba(239,85,59,0.55)",
+                                   bgcolor="rgba(0,0,0,0)", size=8, solidity=0.15)),
+             dict(fillcolor="rgba(0,160,120,0.15)")]
     figure = go.Figure()
-    first = result.ensembles[0]
-    a = first.species.index("A")
-    m, sd = first.mean[:, a], first.sd[:, a]
-    figure.add_trace(go.Scatter(x=first.grid, y=m + sd, mode="lines", line=dict(width=0),
-                                showlegend=False, hoverinfo="skip"))
-    figure.add_trace(go.Scatter(x=first.grid, y=m - sd, mode="lines", line=dict(width=0),
-                                fill="tonexty", fillcolor="rgba(99,110,250,0.15)",
-                                name="Seed 42 (first run): ± 1 SD", hoverinfo="skip"))
-    for ens, style, name in zip(result.ensembles, V3_STYLES, V3_NAMES):
+    a = result.ensembles[0].species.index("A")
+    # Bands are drawn first (underneath the lines), but legendrank lists the
+    # means first in the legend, then the bands (team request).
+    for k, (ens, band, name) in enumerate(zip(result.ensembles, bands, V3_NAMES)):
+        m, sd = ens.mean[:, a], ens.sd[:, a]
+        figure.add_trace(go.Scatter(x=ens.grid, y=m + sd, mode="lines", line=dict(width=0),
+                                    showlegend=False, hoverinfo="skip"))
+        figure.add_trace(go.Scatter(x=ens.grid, y=m - sd, mode="lines", line=dict(width=0),
+                                    fill="tonexty", name=f"{name}: ± 1 SD",
+                                    hoverinfo="skip", legendrank=1004 + k, **band))
+    for k, (ens, style, name) in enumerate(zip(result.ensembles, V3_STYLES, V3_NAMES)):
         figure.add_trace(go.Scatter(x=ens.grid, y=ens.mean[:, a], name=f"{name}: mean",
-                                    mode="lines", line=style))
+                                    mode="lines", line=style, legendrank=1001 + k))
     figure.update_layout(xaxis_title="Time", yaxis_title="A (mean over runs)",
-                         legend=dict(traceorder="normal"),     # same order as v3_plot
+                         legend=dict(traceorder="normal"),
                          margin=dict(l=10, r=10, t=30, b=10))
     return figure
 

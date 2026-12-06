@@ -197,19 +197,44 @@ def v1_histogram(result) -> go.Figure:
     return figure
 
 
+V3_STYLES = [dict(color="rgb(99,110,250)", width=4),
+             dict(color="rgb(239,85,59)", width=1.5, dash="dash"),
+             dict(color="rgba(0,160,120,0.8)", width=1.5)]
+V3_NAMES = ["Seed 42 (first run)", "Seed 42 (second run)", "Seed 43"]
+
+
 def v3_plot(result) -> go.Figure:
     """V3: species A in the three single runs. The two seed-42 runs should
     lie exactly on top of each other; seed 43 should differ."""
-    styles = [dict(color="rgb(99,110,250)", width=4),
-              dict(color="rgb(239,85,59)", width=1.5, dash="dash"),
-              dict(color="rgba(0,160,120,0.8)", width=1.5)]
-    names = ["Seed 42 (first run)", "Seed 42 (second run)", "Seed 43"]
     figure = go.Figure()
-    for run, style, name in zip(result.runs, styles, names):
+    for run, style, name in zip(result.runs, V3_STYLES, V3_NAMES):
         a = run.species.index("A")
         figure.add_trace(go.Scatter(x=run.times, y=run.counts[:, a], name=name,
                                     mode="lines", line_shape="hv", line=style))
     figure.update_layout(xaxis_title="Time", yaxis_title="A (molecule count)",
+                         margin=dict(l=10, r=10, t=30, b=10))
+    return figure
+
+
+def v3_ensemble_plot(result) -> go.Figure:
+    """V3: mean of species A in the three ensembles, with the first seed-42
+    ensemble's ±1 SD band. The two seed-42 means should lie exactly on top
+    of each other; seed 43's should differ (a little: means vary less than
+    single runs)."""
+    figure = go.Figure()
+    first = result.ensembles[0]
+    a = first.species.index("A")
+    m, sd = first.mean[:, a], first.sd[:, a]
+    figure.add_trace(go.Scatter(x=first.grid, y=m + sd, mode="lines", line=dict(width=0),
+                                showlegend=False, hoverinfo="skip"))
+    figure.add_trace(go.Scatter(x=first.grid, y=m - sd, mode="lines", line=dict(width=0),
+                                fill="tonexty", fillcolor="rgba(99,110,250,0.15)",
+                                name="Seed 42 (first run): ± 1 SD", hoverinfo="skip"))
+    for ens, style, name in zip(result.ensembles, V3_STYLES, V3_NAMES):
+        figure.add_trace(go.Scatter(x=ens.grid, y=ens.mean[:, a], name=f"{name}: mean",
+                                    mode="lines", line=style))
+    figure.update_layout(xaxis_title="Time", yaxis_title="A (mean over runs)",
+                         legend=dict(traceorder="normal"),     # same order as v3_plot
                          margin=dict(l=10, r=10, t=30, b=10))
     return figure
 

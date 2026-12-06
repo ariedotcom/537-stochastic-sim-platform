@@ -120,7 +120,8 @@ class CsvCheck:
 class V3Result:
     single: list[CsvCheck]        # seeds 42, 42, 43
     ensemble: list[CsvCheck]      # seeds 42, 42, 43
-    runs: list[Run]               # the three single runs (for the figure)
+    runs: list[Run]               # the three single runs (for the figures)
+    ensembles: list = None        # the three ensembles (EnsembleResult, for the figures)
 
     @staticmethod
     def _same(checks):            # seed 42 twice: identical bytes
@@ -163,15 +164,16 @@ def run_v3() -> V3Result:
     Every run starts from scratch (a fresh model and generator), exactly as
     when a user presses Run twice with the same seed.
     """
-    single, ensemble, runs = [], [], []
+    single, ensemble, runs, ensembles = [], [], [], []
     for seed in V3_SEEDS:
         run = single_run(compiled(EXAMPLE_MODEL), V3_T_END, seed)
         runs.append(run)
         single.append(_fingerprint(seed, run_to_csv(run)))
         result = run_ensemble(compiled(EXAMPLE_MODEL), V3_ENSEMBLE_RUNS,
                               V3_ENSEMBLE_T_END, V3_ENSEMBLE_DT, seed)
+        ensembles.append(result)
         ensemble.append(_fingerprint(seed, ensemble_to_csv(result)))
-    return V3Result(single=single, ensemble=ensemble, runs=runs)
+    return V3Result(single=single, ensemble=ensemble, runs=runs, ensembles=ensembles)
 
 
 # ---- Agreement criterion (spec section 6), used by V2 and V4 ---------------------------

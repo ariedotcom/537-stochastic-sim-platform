@@ -18,7 +18,7 @@ import streamlit as st
 from stochsim import validation as v
 from stochsim.examples import EXAMPLE_MODEL
 from ui import busy
-from stochsim.plots import (v1_histogram, v2_plot, v3_plot, v4_plot, v5_plot, v5_z_plot,
+from stochsim.plots import (v1_histogram, v2_plot, v3_ensemble_plot, v3_plot, v4_plot, v5_plot, v5_z_plot,
                             z_plot)
 
 
@@ -338,10 +338,17 @@ def _show_v2(result: v.V2Result, seconds: float) -> None:
 def _show_v3(result: v.V3Result, seconds: float) -> None:
     _banner(result.passed, f"seed 42 reproduces its CSVs byte for byte, and seed 43 "
                            f"gives different ones ({seconds:.1f} s).")
+    st.markdown("**Single runs**")
     st.plotly_chart(v3_plot(result), key="val_v3_plot", width="stretch")
     st.caption("Species A in the three single runs. The two seed-42 runs lie exactly "
                "on top of each other (the dashed line runs along the thick one); "
                "seed 43 differs.")
+    st.markdown(f"**Ensembles** ({v.V3_ENSEMBLE_RUNS} runs each)")
+    st.plotly_chart(v3_ensemble_plot(result), key="val_v3_ens_plot", width="stretch")
+    st.caption("Mean of species A in the three ensembles; the shaded band is the first "
+               "seed-42 ensemble's ± 1 SD. The two seed-42 means lie exactly on top of "
+               "each other; seed 43's differs, though less than the single runs do, "
+               "because averaging over runs smooths out chance.")
     rows = []
     for kind, checks in (("Single run", result.single), ("Ensemble", result.ensemble)):
         for n, check in enumerate(checks):

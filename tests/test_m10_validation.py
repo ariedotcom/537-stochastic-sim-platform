@@ -15,7 +15,7 @@ from stochsim import validation as v
 from stochsim.csv_output import run_to_csv
 from stochsim.examples import EXAMPLE_MODEL
 from stochsim.gillespie import single_run
-from stochsim.plots import v1_histogram, v3_plot
+from stochsim.plots import v1_histogram, v3_ensemble_plot, v3_plot
 
 
 @pytest.fixture(scope="module")
@@ -138,3 +138,22 @@ def test_tab_shows_each_tests_own_model_and_says_model_tab_is_not_used():
     shown = [c.value for c in app.code]
     assert v.V1_MODEL.strip() in shown
     assert EXAMPLE_MODEL.strip() in shown
+
+
+
+def test_v3_ensemble_figure_two_seed_42_means_coincide(v3):
+    # Team request: V3 shows the ensembles as well as the single runs.
+    band_top, band_bottom, first, second, other = v3_ensemble_plot(v3).data
+    assert list(first.y) == list(second.y) and list(first.x) == list(second.x)
+    assert list(first.y) != list(other.y)
+    assert len(first.x) == int(v.V3_ENSEMBLE_T_END / v.V3_ENSEMBLE_DT) + 1
+    a = v3.ensembles[0].species.index("A")
+    assert list(first.y) == v3.ensembles[0].mean[:, a].tolist()
+
+
+def test_tab_v3_shows_both_figures():
+    app = AppTest.from_file("../app.py", default_timeout=60).run()
+    app.button(key="val_v3").click().run()
+    assert not app.exception
+    shown = [m.value for m in app.markdown]
+    assert "**Single runs**" in shown and any(s.startswith("**Ensembles**") for s in shown)

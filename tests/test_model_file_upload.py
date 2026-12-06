@@ -1,4 +1,5 @@
-"""Model file upload (spec section 5: "plus file upload (.txt/.ant)").
+"""Model file upload (spec section 5: "plus file upload (.txt/.ant)"; team
+decision: .txt only, since the Export tab's .ant file is full Antimony).
 
 read_model_file turns an uploaded file into model text; the Model tab puts it
 in the text box, where Check model checks it like typed text. (Streamlit's
@@ -40,11 +41,23 @@ def test_huge_file_is_refused():
     assert text == "" and "too large" in problem
 
 
-def test_full_antimony_loads_but_check_model_reports_it():
-    # Spec section 5: full Antimony is not accepted. It is loaded as text and
-    # Check model then lists its lines as errors (here: the export's own .ant).
+def test_full_antimony_text_is_reported_by_check_model():
+    # Full Antimony is not the model language: if such text arrives (e.g.
+    # pasted, or in a .txt file), Check model lists its lines as errors.
     from stochsim.export_antimony import to_antimony
     antimony = to_antimony(check_model(EXAMPLE_MODEL))
     text, problem = read_model_file(antimony.encode("utf-8"))
     assert problem is None
     assert not check_model(text).ok
+
+
+def test_model_tab_offers_txt_only_and_states_the_syntax_rule():
+    import ast
+    from pathlib import Path
+    source = (Path(__file__).resolve().parent.parent / "ui" / "model_tab.py").read_text()
+    assert 'type=["txt"]' in source and '"ant"' not in source
+    from streamlit.testing.v1 import AppTest
+    app = AppTest.from_file("../app.py", default_timeout=30).run()
+    note = [c.value for c in app.caption if "example model" in c.value][0]
+    rule = "Uploaded or entered models must follow the same syntax as the example model."
+    assert rule in note and note.index(rule) < note.index("Lines starting with #")

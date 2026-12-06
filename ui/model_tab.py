@@ -14,10 +14,11 @@ errors, or the species with initial amounts, rate constants, reactions,
 events and any warnings (spec section 5). From M4 the reactions table also
 shows each propensity, and the stoichiometry matrix is shown.
 
-File upload (spec section 5, added after M16): a .txt or .ant file is read
-into the text box, replacing its contents, and is then checked like typed
-text. It must use our model language (spec section 2); full Antimony is not
-accepted.
+File upload (spec section 5, added after M16): a .txt file is read into the
+text box, replacing its contents, and is then checked like typed text. It
+must use our model language (spec section 2). Team decision: .ant files are
+not offered (the spec lists .txt/.ant), because the Export tab's .ant file is
+full Antimony, which the model language does not accept.
 """
 
 from __future__ import annotations
@@ -259,14 +260,14 @@ def render() -> None:
     st.caption("When the page loads, this box holds an example model (from spec "
                "section 1) so you can try the app straight away. Replace it with "
                "your own model, typed here, generated with the form above, or "
-               "loaded from a file. Lines starting with # are comments; they are "
-               "optional and can be left out of your own models.")
+               "loaded from a file. Uploaded or entered models must follow the same "
+               "syntax as the example model. Lines starting with # are comments; "
+               "they are optional and can be left out of your own models.")
     upload = st.file_uploader(
-        "Load a model file (.txt or .ant)", type=["txt", "ant"], key="model_file",
+        "Load a model file (.txt)", type=["txt"], key="model_file",
         disabled=busy.is_busy(),
-        help="Replaces the text below with the file's contents. The file must use "
-             "this app's model language (spec section 2); full Antimony, such as "
-             "the Export tab's .ant file, is not accepted.")
+        help="Replaces the text below with the file's contents. The file must "
+             "follow the same syntax as the example model (spec section 2).")
     if upload is not None and state.get("model_file_loaded") != upload.file_id:
         # Load each uploaded file once, so later edits to the text are kept.
         state.model_file_loaded = upload.file_id

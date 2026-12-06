@@ -17,7 +17,7 @@ with st.expander("How to use this app", expanded=False):
     st.markdown(
         "1. **Model tab: enter a model.** Either fill in the form (reactions, "
         "species amounts, rate constants, events) and press **Generate model "
-        "text**, type into the Model text box, or load a model file (.txt or .ant). "
+        "text**, type into the Model text box, or load a model file (.txt). "
         "The box starts with an example "
         "you can try straight away. Press **Check model** to see what was "
         "understood, or which lines need fixing.\n"

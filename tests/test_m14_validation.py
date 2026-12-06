@@ -12,6 +12,7 @@ from streamlit.testing.v1 import AppTest
 
 from stochsim import validation as v
 from stochsim.ensemble import run_ensemble
+from stochsim.plots import v2_plot, v4_plot
 
 
 @pytest.fixture(scope="module")
@@ -111,3 +112,23 @@ def test_tab_v4_and_v5_buttons_work(monkeypatch):
     assert any("means within |z| < 2" in b for b in banners)          # V4
     assert any("have A = 0 at t = 20" in b for b in banners)          # V5
     assert any(v.V5_MODEL.strip() == c.value for c in app.code)       # V5's model shown
+
+
+
+def test_v4_legend_lists_means_then_sd_bands(v4):
+    # Team request: V4's legend says "mean" and also lists the ± 1 SD bands.
+    shown = sorted((t for t in v4_plot(v4).data if t.showlegend is not False),
+                   key=lambda t: t.legendrank)
+    assert [t.name for t in shown] == [
+        "A (with 49 events): mean", "A (without events): mean",
+        "A (with 49 events): ± 1 SD", "A (without events): ± 1 SD"]
+
+
+def test_v2_legend_is_unchanged():
+    # Only V4 was asked for; V2 (same plot function) keeps its short legend.
+    from types import SimpleNamespace
+    import numpy as np
+    g = np.array([0.0, 1.0]); m = np.ones((2, 1)); s = np.zeros((2, 1))
+    fake = SimpleNamespace(grid=g, species=["A"], ours_mean=m, ours_sd=s, ref_mean=m, ref_sd=s)
+    shown = [t.name for t in v2_plot(fake).data if t.showlegend is not False]
+    assert shown == ["A (ours)", "A (Tellurium)"]

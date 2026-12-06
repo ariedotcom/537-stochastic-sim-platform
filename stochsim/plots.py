@@ -247,33 +247,49 @@ def v3_ensemble_plot(result) -> go.Figure:
     return figure
 
 
-def compare_plot(grid, species, mean1, sd1, label1, mean2, sd2, label2) -> go.Figure:
+def compare_plot(grid, species, mean1, sd1, label1, mean2, sd2, label2,
+                 full_legend: bool = False) -> go.Figure:
     """Two ensembles, mean ± 1 SD of each species: the first as solid lines
     with shaded bands, the second as dashed lines with dotted band edges.
-    Used by V2 (ours vs Tellurium) and V4 (with vs without events)."""
+    Used by V2 (ours vs Tellurium) and V4 (with vs without events).
+
+    full_legend (V4, team request): the legend also lists each ± 1 SD band,
+    the line entries say "mean", and the means are listed before the bands.
+    """
     colours = qualitative.Plotly
     figure = go.Figure()
     t = grid
+    mean_suffix = ": mean" if full_legend else ""
     for i, name in enumerate(species):
         colour = colours[i % len(colours)]
         r, g, b = hex_to_rgb(colour)
+        rank = 1000 + 10 * i            # means rank + 1, + 2; bands + 3, + 4
         m, s_ = mean1[:, i], sd1[:, i]
         figure.add_trace(go.Scatter(x=t, y=m + s_, mode="lines", line=dict(width=0),
                                     legendgroup=name, showlegend=False, hoverinfo="skip"))
         figure.add_trace(go.Scatter(x=t, y=m - s_, mode="lines", line=dict(width=0),
                                     fill="tonexty", fillcolor=f"rgba({r},{g},{b},0.15)",
-                                    legendgroup=name, showlegend=False, hoverinfo="skip"))
-        figure.add_trace(go.Scatter(x=t, y=m, mode="lines", name=f"{name} ({label1})",
-                                    legendgroup=name, line=dict(color=colour, width=2)))
+                                    legendgroup=name, showlegend=full_legend,
+                                    name=f"{name} ({label1}): ± 1 SD", legendrank=rank + 3,
+                                    hoverinfo="skip"))
+        figure.add_trace(go.Scatter(x=t, y=m, mode="lines", name=f"{name} ({label1}){mean_suffix}",
+                                    legendgroup=name, legendrank=rank + 1,
+                                    line=dict(color=colour, width=2)))
         rm, rs = mean2[:, i], sd2[:, i]
-        figure.add_trace(go.Scatter(x=t, y=rm, mode="lines", name=f"{name} ({label2})",
-                                    legendgroup=name, line=dict(color=colour, width=2, dash="dash")))
-        for edge in (rm + rs, rm - rs):
+        figure.add_trace(go.Scatter(x=t, y=rm, mode="lines", name=f"{name} ({label2}){mean_suffix}",
+                                    legendgroup=name, legendrank=rank + 2,
+                                    line=dict(color=colour, width=2, dash="dash")))
+        for k, edge in enumerate((rm + rs, rm - rs)):
             figure.add_trace(go.Scatter(x=t, y=edge, mode="lines", legendgroup=name,
-                                        showlegend=False, hoverinfo="skip",
+                                        showlegend=full_legend and k == 0,
+                                        name=f"{name} ({label2}): ± 1 SD", legendrank=rank + 4,
+                                        hoverinfo="skip",
                                         line=dict(color=colour, width=1, dash="dot")))
     figure.update_layout(xaxis_title="Time", yaxis_title="Molecule count (mean ± 1 SD)",
                          margin=dict(l=10, r=10, t=30, b=10))
+    if full_legend:
+        # Plotly reverses legends that contain a filled area; keep the ranks' order.
+        figure.update_layout(legend=dict(traceorder="grouped"))
     return figure
 
 
@@ -287,7 +303,7 @@ def v4_plot(result) -> go.Figure:
     """V4: with the 49 null events (solid) against without (dashed)."""
     return compare_plot(result.grid, result.species, result.with_mean, result.with_sd,
                         "with 49 events", result.without_mean, result.without_sd,
-                        "without events")
+                        "without events", full_legend=True)
 
 
 def z_plot(result) -> go.Figure:

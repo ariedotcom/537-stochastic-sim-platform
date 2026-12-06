@@ -13,7 +13,11 @@ The "Check model" button (M2, M3) checks the text box and shows either all
 errors, or the species with initial amounts, rate constants, reactions,
 events and any warnings (spec section 5). From M4 the reactions table also
 shows each propensity, and the stoichiometry matrix is shown.
-Coming later: file upload (.txt/.ant).
+
+File upload (spec section 5, added after M16): a .txt or .ant file is read
+into the text box, replacing its contents, and is then checked like typed
+text. It must use our model language (spec section 2); full Antimony is not
+accepted.
 """
 
 from __future__ import annotations
@@ -254,9 +258,28 @@ def render() -> None:
     st.subheader("Model text")
     st.caption("When the page loads, this box holds an example model (from spec "
                "section 1) so you can try the app straight away. Replace it with "
-               "your own model, typed here or generated with the form above. Lines "
-               "starting with # are comments; they are optional and can be left "
-               "out of your own models.")
+               "your own model, typed here, generated with the form above, or "
+               "loaded from a file. Lines starting with # are comments; they are "
+               "optional and can be left out of your own models.")
+    upload = st.file_uploader(
+        "Load a model file (.txt or .ant)", type=["txt", "ant"], key="model_file",
+        disabled=busy.is_busy(),
+        help="Replaces the text below with the file's contents. The file must use "
+             "this app's model language (spec section 2); full Antimony, such as "
+             "the Export tab's .ant file, is not accepted.")
+    if upload is not None and state.get("model_file_loaded") != upload.file_id:
+        # Load each uploaded file once, so later edits to the text are kept.
+        state.model_file_loaded = upload.file_id
+        text, problem = read_model_file(upload.getvalue())
+        if problem:
+            state.model_file_note = ("error", f"{upload.name} could not be loaded: {problem}")
+        else:
+            state.model_text = text       # allowed: the text box is drawn below
+            state.model_file_note = ("success", f"Loaded {upload.name} into the text box. "
+                                                "Press Check model to check it.")
+    note = state.get("model_file_note")
+    if note is not None and upload is not None:
+        (st.error if note[0] == "error" else st.success)(note[1])
     st.text_area(
         "Model text", key="model_text", height=360, label_visibility="collapsed",
         disabled=busy.is_busy(),
@@ -269,6 +292,24 @@ def render() -> None:
     last = state.get("last_check")
     if last is not None and last[0] == state.model_text:
         show_check_results(last[1])
+
+
+MAX_MODEL_FILE_BYTES = 1_000_000   # a model file is a few hundred bytes
+
+
+def read_model_file(data: bytes) -> tuple[str, str | None]:
+    """The text of an uploaded model file, or ("", problem) if it cannot be read.
+
+    Windows line endings are turned into plain ones. The contents are not
+    checked here: Check model does that, exactly as for typed text.
+    """
+    if len(data) > MAX_MODEL_FILE_BYTES:
+        return "", "the file is too large for a model file (over 1 MB)."
+    try:
+        text = data.decode("utf-8-sig")     # also removes a byte-order mark
+    except UnicodeDecodeError:
+        return "", "it is not a plain text file (UTF-8)."
+    return text.replace("\r\n", "\n").replace("\r", "\n"), None
 
 
 def show_check_results(model: CheckedModel) -> None:

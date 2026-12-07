@@ -48,14 +48,15 @@ stochsim/                  core code, no Streamlit, all testable with pytest
     plots.py               M6   step plot (long runs thinned for display);
                                  M9 ensemble mean ± SD band plot, overlays
 ui/                        Streamlit code
-    simulate_tab.py             Simulate tab: four quadrants (layout change after
-                                 M16; the spec's Model, Single run, Ensemble tabs)
+    simulate_tab.py             Simulate tab: three panels that fill the window
+                                 (layout change after M16; the spec's Model,
+                                 Single run, Ensemble tabs)
     model_tab.py           M1   model panel: GUI form / Text entry toggle;
                                  M2-4 Check model; model file upload
-    single_run_tab.py      M6   end time, seed, Run (control panel); step plot,
-                                 CSV (top right)
-    ensemble_tab.py        M9   N, Δt, end time, seed, progress bar (control
-                                 panel); plot, CSV (bottom right)
+    single_run_tab.py      M6   single-run panel: end time, seed, Run, step
+                                 plot, CSV
+    ensemble_tab.py        M9   ensemble panel: N, Δt, end time, seed, progress
+                                 bar, plot, CSV
     busy.py                M16  long jobs lock the page; Stop button
     run_helpers.py         M9   seed and model checks shared by both run sections;
                                  M16 "no reaction can fire" note
@@ -82,7 +83,7 @@ tests/                     one test file per milestone
     test_m16_edge_cases.py
     test_m16_locking.py
     test_model_file_upload.py
-    test_simulate_layout.py    the four-quadrant Simulate tab
+    test_simulate_layout.py    the Simulate tab's panels
     test_app_smoke.py      the app starts without errors
 checks/
     seed_study.py          hand checks: statistical tests over many seeds

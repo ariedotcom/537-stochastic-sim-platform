@@ -67,10 +67,12 @@ def banner() -> None:
     job = st.session_state.get(_JOB)
     if job is None:
         return
-    holder.info(f"**Running {job['label']}…** All controls are locked until it "
-            "finishes, because any change would interrupt it. You can still look "
-            "at the other tabs. Press **Stop** to stop it.")
-    holder.button("Stop", key="busy_stop", help="Stop the job that is running.")
+    # One row (message, then Stop), so the page grows as little as possible.
+    message, stop = holder.columns([12, 1], vertical_alignment="center")
+    message.info(f"**Running {job['label']}…** All controls are locked until it "
+                 "finishes, because any change would interrupt it. You can still look "
+                 "at the other tabs. Press **Stop** to stop it.")
+    stop.button("Stop", key="busy_stop", help="Stop the job that is running.")
     # Pressing Stop redraws the page, which interrupts the job (see run_pending).
 
 

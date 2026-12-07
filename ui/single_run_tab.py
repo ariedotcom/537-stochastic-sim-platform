@@ -1,9 +1,8 @@
 """Single run (spec section 5, item 2). Added in M6.
 
-Since the layout change after M16 it is drawn in two parts of the Simulate
-tab: render_controls() in the control panel (end time, seed, Run, the
-result banner, species to plot) and render_figure() in the top-right
-quadrant (the Plotly step plot and Download CSV).
+Since the layout change after M16 it is a panel of the Simulate tab
+(top right): the controls on the left (end time, seed, Run, Download CSV,
+species to plot, the result banner) and the plot filling the right.
 
 The model is the text in the model panel's text box. It is checked again
 here when Run is pressed, so a run always uses the text as it is now.
@@ -22,50 +21,61 @@ from stochsim.gillespie import single_run
 from stochsim.model import compile_model
 from stochsim.plots import PLOT_ROW_LIMIT, is_thinned, step_plot
 from ui import busy, model_tab
+from ui.simulate_tab import CONTROLS_AND_PLOT, PANEL_LAYOUT
 from ui.run_helpers import (nothing_can_happen, runnable_model, seed_or_none,
                              show_model_notes)
 
 DEFAULT_T_END = 100.0
 
 
-def render_controls() -> None:
-    """The Single run section of the control panel."""
+def render_panel() -> None:
+    """The Single run panel: controls on the left, the plot filling the right."""
     state = st.session_state
-    st.markdown("#### Single run")
-    st.caption("Simulates the model once, with the Gillespie direct method.")
-
     locked = busy.is_busy()
-    left, right = st.columns(2)
-    t_end = left.number_input(
-        "End time", key="single_t_end", min_value=0.0, value=DEFAULT_T_END,
-        disabled=locked,
-        help="The run goes from time 0 to this time, in the model's time units.")
-    seed_text = right.text_input(
-        "Seed (optional)", key="single_seed", value="", disabled=locked,
-        help="A whole number, e.g. 42. The same seed gives exactly the same run. "
-             "Leave blank and a seed is chosen for you and shown, so the run "
-             "can be repeated.")
-
-    if st.button("Run", key="single_run", type="primary", disabled=locked):
-        _start(model_tab.model_text(), t_end, seed_text)
-    busy.slot("single", _run)              # long runs show their progress here (M16)
-    busy.stopped_note("single", "The run was stopped before it finished, so there "
-                                "is no result. Press Run to start again.")
-
     result = state.get("single_result")
-    if result is not None:
-        _show_controls(result)
 
+    left, right = st.columns(CONTROLS_AND_PLOT, gap="medium")
+    with left.container(key="single_controls"):   # scrolls if taller than the panel
+        st.markdown("##### Single run",
+                    help="Simulates the model in the model panel once, with the "
+                         "Gillespie direct method.")
+        c_end, c_seed = st.columns(2)
+        t_end = c_end.number_input(
+            "End time", key="single_t_end", min_value=0.0, value=DEFAULT_T_END,
+            disabled=locked, format="%g",
+            help="The run goes from time 0 to this time, in the model's time units.")
+        seed_text = c_seed.text_input(
+            "Seed (optional)", key="single_seed", value="", disabled=locked,
+            help="A whole number, e.g. 42. The same seed gives exactly the same run. "
+                 "Leave blank and a seed is chosen for you and shown, so the run "
+                 "can be repeated.")
+        c_run, c_csv = st.columns(2, vertical_alignment="center")
+        run_pressed = c_run.button("Run", key="single_run", type="primary",
+                                   disabled=locked, width="stretch")
+        if result is not None:
+            c_csv.download_button(
+                "Download CSV", data=result["csv"],
+                file_name=f"single_run_seed{result['seed']}.csv", mime="text/csv",
+                key="single_csv", disabled=locked, width="stretch",
+                help="Columns: time, then one column per species. One row for the "
+                     "initial state and one row per reaction firing.")
+        if run_pressed:
+            _start(model_tab.model_text(), t_end, seed_text)
+        busy.slot("single", _run)          # long runs show their progress here (M16)
+        busy.stopped_note("single", "The run was stopped before it finished, so "
+                                    "there is no result. Press Run to start again.")
+        if result is not None:
+            st.multiselect(
+                "Species to plot", options=result["run"].species,
+                default=result["run"].species, key=_species_key(result),
+                disabled=locked, help="Choose which species appear in the plot.")
+            _show_banner(result)
 
-def render_figure() -> None:
-    """The top-right quadrant: the plot of the last single run."""
-    st.markdown("#### Single run plot")
-    result = st.session_state.get("single_result")
-    if result is None:
-        st.caption("Press **Run** in the Single run section of the control panel "
-                   "(bottom left) to see a run here.")
-        return
-    _show_figure(result)
+    with right:
+        if result is None:
+            st.caption("Press **Run** to simulate the model once; the plot appears here.")
+        else:
+            _show_plot(result)
 
 
 def _start(model_text: str, t_end: float, seed_text: str) -> None:
@@ -103,18 +113,15 @@ def _run(model_text: str, t_end: float, seed: int) -> None:
     }
 
 
-def _show_controls(result: dict) -> None:
-    state = st.session_state
+def _show_banner(result: dict) -> None:
     run = result["run"]
-
     if result["model_text"] != model_tab.model_text():
         st.info("The model text has changed since this run. Press Run to "
                 "simulate the current model.")
     show_model_notes(result["warnings"], result["stuck"])
 
     firings = len(run.times) - 1
-    seed_note = (f"Seed used: **{result['seed']}** (enter it in the Seed box to "
-                 "repeat this exact run).")
+    seed_note = f"Seed used: **{result['seed']}**."   # the Seed box's ? explains reuse
     if run.stopped_at_cap:
         # Team decision, M6: runs stop at a firing limit.
         st.warning(
@@ -127,11 +134,6 @@ def _show_controls(result: dict) -> None:
         st.success(f"Run finished: {firings:,} reaction firing{'s' if firings != 1 else ''} "
                    f"up to time {result['t_end']:g}. " + seed_note)
 
-    st.multiselect(
-        "Species to plot", options=run.species, default=run.species,
-        key=_species_key(result), disabled=busy.is_busy(),
-        help="Choose which species appear in the plot.")
-
 
 def _species_key(result: dict) -> str:
     # Each run has its own key: a new model may have different species, and
@@ -139,25 +141,20 @@ def _species_key(result: dict) -> str:
     return f"single_species_{result['number']}"
 
 
-def _show_figure(result: dict) -> None:
+def _show_plot(result: dict) -> None:
     run = result["run"]
     chosen = st.session_state.get(_species_key(result), run.species)
-    if chosen:
-        st.plotly_chart(step_plot(run, chosen, result["t_end"]),
-                        key="single_plot", width="stretch")
-        if is_thinned(run):
-            st.caption(
-                f"This run has {len(run.times):,} rows, more than "
-                f"{PLOT_ROW_LIMIT:,}, so the plot is drawn from a thinned set of "
-                "points that keeps every peak and dip. It looks the same at full "
-                "size; zooming in far shows the thinned line. The CSV has every row.")
-    else:
-        st.info("Choose at least one species to plot (Species to plot, in the "
-                "control panel).")
-
-    st.download_button(
-        "Download CSV", data=result["csv"],
-        file_name=f"single_run_seed{result['seed']}.csv", mime="text/csv",
-        key="single_csv", disabled=busy.is_busy(),
-        help="Columns: time, then one column per species. One row for the "
-             "initial state and one row per reaction firing.")
+    if not chosen:
+        st.info("Choose at least one species to plot.")
+        return
+    # height="stretch": the plot fills the rest of the panel (ui/simulate_tab.py).
+    figure = step_plot(run, chosen, result["t_end"])
+    figure.update_layout(**PANEL_LAYOUT)
+    st.plotly_chart(figure,
+                    key="single_plot", width="stretch", height="stretch")
+    if is_thinned(run):
+        st.caption(
+            f"This run has {len(run.times):,} rows, more than "
+            f"{PLOT_ROW_LIMIT:,}, so the plot is drawn from a thinned set of "
+            "points that keeps every peak and dip. It looks the same at full "
+            "size; zooming in far shows the thinned line. The CSV has every row.")

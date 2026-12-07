@@ -4,10 +4,10 @@ N, Δt, end time, seed, and a Run button with a progress bar. The result is
 a plot of each species' mean with a shaded ±1 SD band, an overlay toggle
 with a slider for the number of individual runs shown, and a CSV download.
 
-Since the layout change after M16 it is drawn in two parts of the Simulate
-tab: render_controls() in the control panel (inputs, Run, progress bar,
-result banner, species to plot, individual-runs toggle and slider) and
-render_figure() in the bottom-right quadrant (the plot and Download CSV).
+Since the layout change after M16 it is a panel of the Simulate tab
+(bottom right): the controls on the left (inputs, Run, Download CSV,
+progress bar, species, individual runs, the result banner) and the plot
+filling the right.
 
 The model is the text in the model panel's text box, checked again when Run
 is pressed. The finished ensemble is kept in st.session_state, so changing the
@@ -25,6 +25,7 @@ from stochsim.ensemble import GRID_POINT_LIMIT, EnsembleStopped, run_ensemble
 from stochsim.model import compile_model
 from stochsim.plots import ensemble_plot, overlays_thinned
 from ui import busy, model_tab
+from ui.simulate_tab import CONTROLS_AND_PLOT, PANEL_LAYOUT
 from ui.run_helpers import (nothing_can_happen, runnable_model, seed_or_none,
                              show_model_notes)
 
@@ -36,63 +37,71 @@ DEFAULT_DT = 0.5
 DEFAULT_T_END = 100.0
 
 
-def render_controls() -> None:
-    """The Ensemble section of the control panel."""
+def render_panel() -> None:
+    """The Ensemble panel: controls on the left, the plot filling the right."""
     state = st.session_state
-    st.markdown("#### Ensemble")
-    st.caption("Runs the model N times and shows the mean and standard "
-               "deviation (SD) of every species over time.")
-
     locked = busy.is_busy()
-    c1, c2 = st.columns(2)
-    c3, c4 = st.columns(2)
-    n_runs = c1.number_input(
-        "Number of runs N", key="ens_n", min_value=2, value=DEFAULT_RUNS, step=100, disabled=locked,
-        help="How many independent runs. At least 2 (the SD needs N − 1 > 0). "
-             "More runs give smoother means and SDs but take longer.")
-    dt = c2.number_input(
-        "Time step Δt", key="ens_dt", min_value=0.0, value=DEFAULT_DT, step=0.1, disabled=locked,
-        format="%g",
-        help="Runs are read off at times 0, Δt, 2Δt, … up to the end time. "
-             f"At most {GRID_POINT_LIMIT:,} time points.")
-    t_end = c3.number_input(
-        "End time", key="ens_t_end", min_value=0.0, value=DEFAULT_T_END, disabled=locked,
-        help="Each run goes from time 0 to this time, in the model's time units.")
-    seed_text = c4.text_input(
-        "Seed (optional)", key="ens_seed", value="", disabled=locked,
-        help="A whole number, e.g. 42. The same seed gives exactly the same "
-             "ensemble. Leave blank and a seed is chosen for you and shown.")
-
-    if n_runs > LARGE_N:
-        # Team decision (M16): no cap on N, but a warning for large values.
-        st.warning(f"**N = {int(n_runs):,} is a large number of runs, so the ensemble "
-                   "will take a long time.** For comparison, 10,000 runs of a small "
-                   "model take about 2 minutes, so this may take "
-                   f"{int(n_runs) / 10_000 * 2:,.0f} minutes or more. The progress bar "
-                   "shows current run status.")
-
-    if st.button("Run", key="ens_run", type="primary", disabled=locked):
-        _start(model_tab.model_text(), int(n_runs), dt, t_end, seed_text)
-    busy.slot("ensemble", _run)            # the progress bar appears here (M16)
-    busy.stopped_note("ensemble", "The ensemble was stopped before it finished, "
-                                  "so there is no result. Press Run to start again.")
-
-    if state.get("ens_error"):
-        st.error(state.ens_error)
     saved = state.get("ens_result")
-    if saved is not None:
-        _show_controls(saved)
 
+    left, right = st.columns(CONTROLS_AND_PLOT, gap="medium")
+    with left.container(key="ens_controls"):      # scrolls if taller than the panel
+        st.markdown("##### Ensemble",
+                    help="Runs the model in the model panel N times and shows the "
+                         "mean and standard deviation (SD) of every species over time.")
+        c1, c2 = st.columns(2)
+        n_runs = c1.number_input(
+            "Number of runs N", key="ens_n", min_value=2, value=DEFAULT_RUNS, step=100,
+            disabled=locked,
+            help="How many independent runs. At least 2 (the SD needs N − 1 > 0). "
+                 "More runs give smoother means and SDs but take longer.")
+        dt = c2.number_input(
+            "Time step Δt", key="ens_dt", min_value=0.0, value=DEFAULT_DT, step=0.1,
+            disabled=locked, format="%g",
+            help="Runs are read off at times 0, Δt, 2Δt, … up to the end time. "
+                 f"At most {GRID_POINT_LIMIT:,} time points.")
+        c3, c4 = st.columns(2)
+        t_end = c3.number_input(
+            "End time", key="ens_t_end", min_value=0.0, value=DEFAULT_T_END,
+            disabled=locked, format="%g",
+            help="Each run goes from time 0 to this time, in the model's time units.")
+        seed_text = c4.text_input(
+            "Seed (optional)", key="ens_seed", value="", disabled=locked,
+            help="A whole number, e.g. 42. The same seed gives exactly the same "
+                 "ensemble. Leave blank and a seed is chosen for you and shown.")
+        if n_runs > LARGE_N:
+            # Team decision (M16): no cap on N, but a warning for large values.
+            st.warning(f"**N = {int(n_runs):,} is a large number of runs, so the "
+                       "ensemble will take a long time.** For comparison, 10,000 runs "
+                       "of a small model take about 2 minutes, so this may take "
+                       f"{int(n_runs) / 10_000 * 2:,.0f} minutes or more. The progress "
+                       "bar shows current run status.")
+        c_run, c_csv = st.columns(2, vertical_alignment="center")
+        run_pressed = c_run.button("Run", key="ens_run", type="primary",
+                                   disabled=locked, width="stretch")
+        if saved is not None:
+            result = saved["result"]
+            c_csv.download_button(
+                "Download CSV", data=saved["csv"],
+                file_name=f"ensemble_seed{result.seed}_N{result.n_runs}.csv",
+                mime="text/csv", key="ens_csv", disabled=locked, width="stretch",
+                help="Columns: time, then mean and SD of each species. One row per "
+                     "time point.")
+        if run_pressed:
+            _start(model_tab.model_text(), int(n_runs), dt, t_end, seed_text)
+        busy.slot("ensemble", _run)        # the progress bar appears here (M16)
+        busy.stopped_note("ensemble", "The ensemble was stopped before it finished, "
+                                      "so there is no result. Press Run to start again.")
+        if state.get("ens_error"):
+            st.error(state.ens_error)
+        if saved is not None:
+            _show_plot_controls(saved)
+            _show_banner(saved)
 
-def render_figure() -> None:
-    """The bottom-right quadrant: the plot of the last ensemble."""
-    st.markdown("#### Ensemble plot")
-    saved = st.session_state.get("ens_result")
-    if saved is None:
-        st.caption("Press **Run** in the Ensemble section of the control panel "
-                   "(bottom left) to see an ensemble here.")
-        return
-    _show_figure(saved)
+    with right:
+        if saved is None:
+            st.caption("Press **Run** to simulate the model N times; the plot appears here.")
+        else:
+            _show_plot(saved)
 
 
 def _start(model_text: str, n_runs: int, dt: float, t_end: float, seed_text: str) -> None:
@@ -149,27 +158,17 @@ def _run(model_text: str, n_runs: int, dt: float, t_end: float, seed: int) -> No
     }
 
 
-def _show_controls(saved: dict) -> None:
+def _show_plot_controls(saved: dict) -> None:
+    """Species to plot and individual runs."""
     result = saved["result"]
     number = saved["number"]
     locked = busy.is_busy()
-
-    if saved["model_text"] != model_tab.model_text():
-        st.info("The model text has changed since this ensemble was run. Press "
-                "Run to simulate the current model.")
-    show_model_notes(saved["warnings"], saved["stuck"])
-    st.success(
-        f"Finished {result.n_runs:,} runs to time {result.t_end:g} in "
-        f"{saved['seconds']:.1f} s ({len(result.grid):,} time points, Δt = "
-        f"{result.dt:g}). Seed used: **{result.seed}** (enter it in the Seed box "
-        "to repeat this exact ensemble).")
-
+    kept = len(result.overlays)
     # Each ensemble has its own keys: a new model may have different species.
     st.multiselect(
         "Species to plot", options=result.species, default=result.species,
         key=f"ens_species_{number}", help="Choose which species appear in the plot.",
         disabled=locked)
-    kept = len(result.overlays)
     show_runs = st.toggle(
         "Show individual runs", key=f"ens_overlay_{number}", value=False,
         disabled=locked,
@@ -182,7 +181,19 @@ def _show_controls(saved: dict) -> None:
             help="How many individual runs to draw.")
 
 
-def _show_figure(saved: dict) -> None:
+def _show_banner(saved: dict) -> None:
+    result = saved["result"]
+    if saved["model_text"] != model_tab.model_text():
+        st.info("The model text has changed since this ensemble was run. Press "
+                "Run to simulate the current model.")
+    show_model_notes(saved["warnings"], saved["stuck"])
+    st.success(
+        f"Finished {result.n_runs:,} runs to time {result.t_end:g} in "
+        f"{saved['seconds']:.1f} s ({len(result.grid):,} time points, Δt = "
+        f"{result.dt:g}). Seed used: **{result.seed}**.")
+
+
+def _show_plot(saved: dict) -> None:
     state = st.session_state
     result = saved["result"]
     number = saved["number"]
@@ -190,22 +201,17 @@ def _show_figure(saved: dict) -> None:
     overlay_runs = 0
     if state.get(f"ens_overlay_{number}"):
         overlay_runs = state.get(f"ens_overlay_n_{number}", 0)
-
-    if chosen:
-        st.plotly_chart(ensemble_plot(result, chosen, overlay_runs),
-                        key="ens_plot", width="stretch")
-        note = "Lines: mean over all runs. Shaded bands: mean ± 1 SD."
-        if overlays_thinned(result, len(chosen), overlay_runs):
-            note += (" With this many runs, species and time points, individual "
-                     "runs are drawn from a thinned set of points that keeps every "
-                     "peak and dip (means and bands use every point).")
-        st.caption(note)
-    else:
-        st.info("Choose at least one species to plot (Species to plot, in the "
-                "control panel).")
-
-    st.download_button(
-        "Download CSV", data=saved["csv"],
-        file_name=f"ensemble_seed{result.seed}_N{result.n_runs}.csv", mime="text/csv",
-        key="ens_csv", disabled=busy.is_busy(),
-        help="Columns: time, then mean and SD of each species. One row per time point.")
+    if not chosen:
+        st.info("Choose at least one species to plot.")
+        return
+    # height="stretch": the plot fills the rest of the panel (ui/simulate_tab.py).
+    figure = ensemble_plot(result, chosen, overlay_runs)
+    figure.update_layout(**PANEL_LAYOUT)
+    st.plotly_chart(figure,
+                    key="ens_plot", width="stretch", height="stretch")
+    note = "Lines: mean over all runs. Shaded bands: mean ± 1 SD."
+    if overlays_thinned(result, len(chosen), overlay_runs):
+        note += (" With this many runs, species and time points, individual "
+                 "runs are drawn from a thinned set of points that keeps every "
+                 "peak and dip (means and bands use every point).")
+    st.caption(note)

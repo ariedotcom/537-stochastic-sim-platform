@@ -1,4 +1,4 @@
-"""Model panel (spec section 5, item 1): the top-left quadrant of the
+"""Model panel (spec section 5, item 1): the left panel of the
 Simulate tab (the separate Model tab before the layout change after M16).
 
 A toggle switches between two modes:
@@ -176,7 +176,7 @@ def _clean(frame: pd.DataFrame) -> pd.DataFrame:
 
 
 # --------------------------------------------------------------------------
-# Drawing the model panel (top-left quadrant of the Simulate tab)
+# Drawing the model panel (left panel of the Simulate tab)
 # --------------------------------------------------------------------------
 
 def render() -> None:
@@ -351,12 +351,13 @@ def _render_text() -> None:
     if "model_text" not in state:            # the text box was not drawn last time
         state.model_text = state.model_source
 
-    st.caption("When the page loads, this box holds an example model (from spec "
-               "section 1) so you can try the app straight away. Replace it with "
-               "your own model, typed here, generated in GUI mode, or "
-               "loaded from a file. Uploaded or entered models must follow the same "
-               "syntax as the example model. Lines starting with # are comments; "
-               "they are optional and can be left out of your own models.")
+    with st.expander("Help / more details"):
+        st.caption("When the page loads, this box holds an example model (from spec "
+                   "section 1) so you can try the app straight away. Replace it with "
+                   "your own model, typed here, generated in GUI mode, or "
+                   "loaded from a file. Uploaded or entered models must follow the same "
+                   "syntax as the example model. Lines starting with # are comments; "
+                   "they are optional and can be left out of your own models.")
     upload = st.file_uploader(
         "Load a model file (.txt)", type=["txt"], key="model_file",
         disabled=locked,

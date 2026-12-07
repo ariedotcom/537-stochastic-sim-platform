@@ -1,12 +1,16 @@
 """Simulate tab (layout change after M16, team request): the Model, Single
-run and Ensemble tabs combined into four quadrants, with a GUI / Text entry
-toggle in the model panel.
+run and Ensemble tabs combined into three panels (model on the left third;
+single run and ensemble, each with its controls left of its plot, on the
+right), with a GUI / Text entry toggle in the model panel. The panels fill
+the window height (CSS, checked in the browser: docs/acceptance/M16.md F).
 
 Streamlit forgets the value of a widget that is not drawn, and only one
 mode of the model panel is drawn at a time; these tests check that the
 model text and the form tables survive switching modes.
 Run with:  pytest tests/test_simulate_layout.py -v
 """
+
+from pathlib import Path
 
 import pandas as pd
 from streamlit.testing.v1 import AppTest
@@ -25,19 +29,26 @@ def mode(app, value):
     assert not app.exception
 
 
-def test_tabs_and_quadrants():
-    """Left quadrants 1/3 of the width, right quadrants 2/3."""
+def test_tabs_and_panels():
+    """Left column 1/3 of the width (the model), right column 2/3."""
     app = new_app()
     assert not app.exception
     assert [t.label for t in app.tabs] == ["Simulate", "Validation", "Export"]
-    weights = [round(c.weight, 2) for c in app.columns if round(c.weight, 2) in (0.33, 0.67)]
-    assert weights == [0.33, 0.67, 0.33, 0.67]
-    headings = [m.value for m in app.markdown if m.value.startswith("#### ")]
-    for heading in ["#### Model", "#### Single run", "#### Ensemble",
-                    "#### Single run plot", "#### Ensemble plot"]:
-        assert heading in headings
+    left, right = [c for c in app.columns if round(c.weight, 2) in (0.33, 0.67)]
+    assert round(left.weight, 2) == 0.33 and round(right.weight, 2) == 0.67
+    assert "#### Model" in [m.value for m in left.markdown]
+    headings = [m.value for m in right.markdown]
+    assert "##### Single run" in headings and "##### Ensemble" in headings
+    assert [b.key for b in right.button] == ["single_run", "ens_run"]
     assert app.segmented_control(key="entry_mode").value == "Text entry"
     assert app.segmented_control(key="entry_mode").options == ["GUI", "Text entry"]
+
+
+def test_example_note_is_under_help_more_details():
+    app = new_app()
+    help_box = [e for e in app.expander if e.label == "Help / more details"]
+    assert len(help_box) == 1
+    assert any("example model" in c.value for c in help_box[0].caption)
 
 
 def test_text_entry_mode_has_upload_text_box_and_check():
@@ -128,25 +139,35 @@ def test_model_warnings_stay_outside_the_expander():
     assert len(ok.warning) == 0
 
 
-def test_result_banners_are_in_the_control_panel_and_plots_on_the_right():
+def test_each_run_panel_has_its_controls_banner_plot_and_csv():
     app = new_app()
     app.text_input(key="single_seed").set_value("42").run()
     app.button(key="single_run").click().run()
     app.number_input(key="ens_n").set_value(20).run()
     app.button(key="ens_run").click().run()
     assert not app.exception
-    # The four quadrants, in page order: model, single plot, controls,
-    # ensemble plot (the other columns are rows of inputs inside them).
-    quadrants = [c for c in app.columns if round(c.weight, 2) in (0.33, 0.67)]
-    model, single_plot, controls, ensemble_plot = quadrants
-    assert round(model.weight, 2) == 0.33 and round(single_plot.weight, 2) == 0.67
-    assert [b.key for b in controls.button] == ["single_run", "ens_run"]
-    assert any("Seed used: **42**" in s.value for s in controls.success)
-    assert any("Finished 20 runs" in s.value for s in controls.success)
-    assert len(controls.multiselect) == 2 and len(controls.toggle) == 1
-    assert [b.key for b in single_plot.get("download_button")] == ["single_csv"]
-    assert [b.key for b in ensemble_plot.get("download_button")] == ["ens_csv"]
-    assert not single_plot.success and not ensemble_plot.success
+    left, right = [c for c in app.columns if round(c.weight, 2) in (0.33, 0.67)]
+    assert not left.success and not left.get("plotly_chart")
+    assert any("Seed used: **42**" in s.value for s in right.success)
+    assert any("Finished 20 runs" in s.value for s in right.success)
+    assert len(right.multiselect) == 2 and len(right.toggle) == 1
+    assert [b.key for b in right.get("download_button")] == ["single_csv", "ens_csv"]
+    assert len(right.get("plotly_chart")) == 2
+    # Page order inside the right column: single run first, then ensemble.
+    keys = [w.key for w in right.button] + [w.key for w in right.get("download_button")]
+    assert keys == ["single_run", "ens_run", "single_csv", "ens_csv"]
+
+
+def test_panels_fill_the_window_with_stretching_plots():
+    """The heights are CSS (ui/simulate_tab.py); check it is in place."""
+    from ui import simulate_tab
+    style = simulate_tab._STYLE
+    for key in ("sim_model_panel", "sim_single_panel", "sim_ensemble_panel"):
+        assert f".st-key-{key}" in style
+    assert "100vh" in style and "flex: 0 0 auto" in style
+    source = Path(simulate_tab.__file__).parent
+    for name in ("single_run_tab.py", "ensemble_tab.py"):
+        assert 'height="stretch"' in (source / name).read_text()
 
 
 def test_plots_follow_the_species_chosen_in_the_control_panel():
@@ -160,3 +181,26 @@ def test_plots_follow_the_species_chosen_in_the_control_panel():
     import json
     names = {t.get("name") for t in json.loads(figure.proto.spec)["data"]}
     assert names == {"A"}
+
+
+def test_run_panels_have_controls_left_and_plot_right():
+    from ui.simulate_tab import CONTROLS_AND_PLOT
+    app = new_app()
+    app.text_input(key="single_seed").set_value("1").run()
+    app.button(key="single_run").click().run()
+    app.number_input(key="ens_n").set_value(20).run()
+    app.button(key="ens_run").click().run()
+    assert not app.exception
+    share = CONTROLS_AND_PLOT[0] / sum(CONTROLS_AND_PLOT)
+    inner = [c for c in app.columns if abs(c.weight - share) < 1e-6
+             or abs(c.weight - (1 - share)) < 1e-6]
+    assert len(inner) == 4      # [controls | plot] in each run panel
+    single_controls, single_plot, ens_controls, ens_plot = inner
+    assert [b.key for b in single_controls.button] == ["single_run"]
+    assert [b.key for b in ens_controls.button] == ["ens_run"]
+    assert [b.key for b in single_controls.get("download_button")] == ["single_csv"]
+    assert [b.key for b in ens_controls.get("download_button")] == ["ens_csv"]
+    assert any("Seed used: **1**" in s.value for s in single_controls.success)
+    assert len(single_controls.multiselect) == 1 and len(ens_controls.toggle) == 1
+    assert len(single_plot.get("plotly_chart")) == 1 and len(ens_plot.get("plotly_chart")) == 1
+    assert not single_plot.button and not ens_plot.button

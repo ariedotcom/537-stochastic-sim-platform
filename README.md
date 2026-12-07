@@ -22,7 +22,8 @@ Files marked *(later)* do not exist yet; they show where each milestone's
 code will go.
 
 ```
-app.py                     Streamlit entry point: page title and the five tabs
+app.py                     Streamlit entry point: page title and the tabs
+                           (Simulate, Validation, Export)
 requirements.txt           libraries used so far (grows by milestone)
 pytest.ini                 lets tests import the stochsim package
 .streamlit/config.toml     app settings (hides the developer menu and shortcuts)
@@ -46,12 +47,17 @@ stochsim/                  core code, no Streamlit, all testable with pytest
     csv_output.py          M6   single-run CSV; M8 ensemble CSV
     plots.py               M6   step plot (long runs thinned for display);
                                  M9 ensemble mean ± SD band plot, overlays
-ui/                        Streamlit code, one file per tab
-    model_tab.py           M1   form + text box; M2-4 Check model; model file upload
-    single_run_tab.py      M6   end time, seed, Run, step plot, CSV
-    ensemble_tab.py        M9   N, Δt, end time, seed, progress bar, plot, CSV
+ui/                        Streamlit code
+    simulate_tab.py             Simulate tab: four quadrants (layout change after
+                                 M16; the spec's Model, Single run, Ensemble tabs)
+    model_tab.py           M1   model panel: GUI form / Text entry toggle;
+                                 M2-4 Check model; model file upload
+    single_run_tab.py      M6   end time, seed, Run (control panel); step plot,
+                                 CSV (top right)
+    ensemble_tab.py        M9   N, Δt, end time, seed, progress bar (control
+                                 panel); plot, CSV (bottom right)
     busy.py                M16  long jobs lock the page; Stop button
-    run_helpers.py         M9   seed and model checks shared by both run tabs;
+    run_helpers.py         M9   seed and model checks shared by both run sections;
                                  M16 "no reaction can fire" note
     validation_tab.py      M10  one button per test; V1, V3; M11 V2; M14 V4, V5
     export_tab.py          M11  Antimony download; M12 SBML and its report
@@ -76,6 +82,7 @@ tests/                     one test file per milestone
     test_m16_edge_cases.py
     test_m16_locking.py
     test_model_file_upload.py
+    test_simulate_layout.py    the four-quadrant Simulate tab
     test_app_smoke.py      the app starts without errors
 checks/
     seed_study.py          hand checks: statistical tests over many seeds
@@ -108,4 +115,4 @@ docs/
 | M13 Fixed-time events | accepted |
 | M14 V4 and V5 from the Validation tab | accepted (V5 pass mark kept as in the spec; known limitation, M14.md) |
 | M15 State-triggered events | accepted |
-| M16 Usability and deployment | code delivered; awaiting deployment and user test |
+| M16 Usability and deployment | accepted; layout changed afterwards to one Simulate tab (M16.md part F) |

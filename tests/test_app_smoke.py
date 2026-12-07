@@ -1,4 +1,5 @@
-"""Smoke test: the Streamlit app starts and the Model tab draws without errors.
+"""Smoke test: the Streamlit app starts and the model panel (Simulate tab)
+draws without errors. The form tests switch the panel to GUI mode.
 
 Uses Streamlit's built-in test runner (no browser needed). Interacting with
 the form tables is checked by hand: see docs/acceptance/M1.md.
@@ -13,9 +14,16 @@ from stochsim.examples import EXAMPLE_MODEL
 
 
 def model_ok_boxes(app):
-    """Green "Model OK." boxes from Check model. Other tabs (e.g. the Export
-    tab's SBML report) show green boxes too, so count only these."""
-    return sum("Model OK." in s.value for s in app.success)
+    """The green "Model OK." expander from Check model (since the layout
+    change after M16 the result is an expander with the tables inside)."""
+    return sum("Model OK." in e.label for e in app.expander)
+
+
+def gui_app():
+    """The app with the model panel in GUI mode (the form tables)."""
+    app = AppTest.from_file("../app.py", default_timeout=30)
+    app.session_state["entry_mode"] = "GUI"
+    return app
 
 
 
@@ -40,7 +48,7 @@ def test_saved_tables_keep_plain_index():
     drops new rows."""
     import pandas as pd
 
-    app = AppTest.from_file("../app.py", default_timeout=30)
+    app = gui_app()
     app.session_state["reactions_df"] = pd.DataFrame(
         [["J1", "A + B", "C", "k1"]], columns=["name", "reactants", "products", "rate_constant"])
     # A species table whose index is not plain, as the editor can return.
@@ -59,7 +67,7 @@ def test_reactions_and_events_tables_are_never_redrawn():
     throw away whatever the user is typing in it)."""
     import pandas as pd
 
-    app = AppTest.from_file("../app.py", default_timeout=30)
+    app = gui_app()
     app.session_state["reactions_df"] = pd.DataFrame(
         [["J1", "A + B", "C", "k1"]], columns=["name", "reactants", "products", "rate_constant"])
     app.run()
@@ -71,7 +79,7 @@ def test_reactions_and_events_tables_are_never_redrawn():
 def test_unreadable_reaction_shows_error_in_app():
     import pandas as pd
 
-    app = AppTest.from_file("../app.py", default_timeout=30)
+    app = gui_app()
     app.session_state["reactions_df"] = pd.DataFrame(
         [["", "A ++ B", "C", "k1"]], columns=["name", "reactants", "products", "rate_constant"])
     app.run()
@@ -84,13 +92,21 @@ def test_unreadable_reaction_shows_error_in_app():
 def test_missing_constant_message_waits_until_generate():
     import pandas as pd
 
-    app = AppTest.from_file("../app.py", default_timeout=30)
+    app = gui_app()
     app.session_state["reactions_df"] = pd.DataFrame(
         [["J5", "D", "", ""]], columns=["name", "reactants", "products", "rate_constant"])
     app.run()
     assert not app.exception
     assert len(app.error) == 0                      # still "typing": no message
-    app.button[0].click().run()                     # press Generate
+    app.button(key="generate_model").click().run()  # press Generate
+    assert not app.exception
+    # Generate switches to Text entry and lists the form's problems there.
+    assert app.segmented_control(key="entry_mode").value == "Text entry"
+    assert app.text_area[0].value == "J5: D -> ; "
+    assert "could not be read" in app.error[0].value
+    assert any(m.value == "- Reaction row 1: the rate constant is missing."
+               for m in app.markdown)
+    app.segmented_control(key="entry_mode").set_value("GUI").run()
     assert [e.value for e in app.error] == ["Reaction row 1: the rate constant is missing."]
 
 

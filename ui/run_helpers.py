@@ -1,4 +1,4 @@
-"""Shared by the Single run (M6) and Ensemble (M9) tabs: read the seed box
+"""Shared by the Single run (M6) and Ensemble (M9) sections: read the seed box
 and check the model before a run, showing any problem to the user."""
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ def runnable_model(model_text: str) -> CheckedModel | None:
     if not checked.ok:
         count = len(checked.errors)
         st.error(f"**The model has {count} error{'s' if count > 1 else ''}.** "
-                 f"Fix {'them' if count > 1 else 'it'} in the Model tab (Check model "
+                 f"Fix {'them' if count > 1 else 'it'} in the model panel (Check model "
                  f"shows {'them' if count > 1 else 'it'} too).")
         for problem in checked.errors:
             st.markdown(f"- {problem.message}")
@@ -53,6 +53,6 @@ def show_model_notes(warnings: list[str], stuck: bool = False) -> None:
         st.info("No reaction can fire in this model: at the start, every reaction "
                 "is missing what it needs (a reactant with amount 0, or a rate "
                 "constant of 0), so the amounts never change. Check the initial "
-                "amounts and rate constants in the Model tab.")
+                "amounts and rate constants in the model panel.")
     for message in warnings:
         st.warning(message)

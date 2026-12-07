@@ -1,11 +1,16 @@
-"""Ensemble tab (spec section 5, item 3). Added in M9.
+"""Ensemble (spec section 5, item 3). Added in M9.
 
 N, Δt, end time, seed, and a Run button with a progress bar. The result is
 a plot of each species' mean with a shaded ±1 SD band, an overlay toggle
 with a slider for the number of individual runs shown, and a CSV download.
 
-The model is the text in the Model tab's text box, checked again when Run is
-pressed. The finished ensemble is kept in st.session_state, so changing the
+Since the layout change after M16 it is drawn in two parts of the Simulate
+tab: render_controls() in the control panel (inputs, Run, progress bar,
+result banner, species to plot, individual-runs toggle and slider) and
+render_figure() in the bottom-right quadrant (the plot and Download CSV).
+
+The model is the text in the model panel's text box, checked again when Run
+is pressed. The finished ensemble is kept in st.session_state, so changing the
 plot controls does not rerun it.
 """
 
@@ -17,10 +22,9 @@ import streamlit as st
 
 from stochsim.csv_output import ensemble_to_csv
 from stochsim.ensemble import GRID_POINT_LIMIT, EnsembleStopped, run_ensemble
-from stochsim.examples import EXAMPLE_MODEL
 from stochsim.model import compile_model
 from stochsim.plots import ensemble_plot, overlays_thinned
-from ui import busy
+from ui import busy, model_tab
 from ui.run_helpers import (nothing_can_happen, runnable_model, seed_or_none,
                              show_model_notes)
 
@@ -32,14 +36,16 @@ DEFAULT_DT = 0.5
 DEFAULT_T_END = 100.0
 
 
-def render() -> None:
+def render_controls() -> None:
+    """The Ensemble section of the control panel."""
     state = st.session_state
-    st.subheader("Ensemble")
-    st.caption("Runs the model in the Model tab's text box N times and shows "
-               "the mean and standard deviation (SD) of every species over time.")
+    st.markdown("#### Ensemble")
+    st.caption("Runs the model N times and shows the mean and standard "
+               "deviation (SD) of every species over time.")
 
     locked = busy.is_busy()
-    c1, c2, c3, c4 = st.columns(4)
+    c1, c2 = st.columns(2)
+    c3, c4 = st.columns(2)
     n_runs = c1.number_input(
         "Number of runs N", key="ens_n", min_value=2, value=DEFAULT_RUNS, step=100, disabled=locked,
         help="How many independent runs. At least 2 (the SD needs N − 1 > 0). "
@@ -66,16 +72,27 @@ def render() -> None:
                    "shows current run status.")
 
     if st.button("Run", key="ens_run", type="primary", disabled=locked):
-        _start(state.get("model_text", EXAMPLE_MODEL), int(n_runs), dt, t_end, seed_text)
+        _start(model_tab.model_text(), int(n_runs), dt, t_end, seed_text)
     busy.slot("ensemble", _run)            # the progress bar appears here (M16)
     busy.stopped_note("ensemble", "The ensemble was stopped before it finished, "
                                   "so there is no result. Press Run to start again.")
 
     if state.get("ens_error"):
         st.error(state.ens_error)
-    result = state.get("ens_result")
-    if result is not None:
-        _show(result)
+    saved = state.get("ens_result")
+    if saved is not None:
+        _show_controls(saved)
+
+
+def render_figure() -> None:
+    """The bottom-right quadrant: the plot of the last ensemble."""
+    st.markdown("#### Ensemble plot")
+    saved = st.session_state.get("ens_result")
+    if saved is None:
+        st.caption("Press **Run** in the Ensemble section of the control panel "
+                   "(bottom left) to see an ensemble here.")
+        return
+    _show_figure(saved)
 
 
 def _start(model_text: str, n_runs: int, dt: float, t_end: float, seed_text: str) -> None:
@@ -132,12 +149,12 @@ def _run(model_text: str, n_runs: int, dt: float, t_end: float, seed: int) -> No
     }
 
 
-def _show(saved: dict) -> None:
-    state = st.session_state
+def _show_controls(saved: dict) -> None:
     result = saved["result"]
     number = saved["number"]
+    locked = busy.is_busy()
 
-    if saved["model_text"] != state.get("model_text"):
+    if saved["model_text"] != model_tab.model_text():
         st.info("The model text has changed since this ensemble was run. Press "
                 "Run to simulate the current model.")
     show_model_notes(saved["warnings"], saved["stuck"])
@@ -147,23 +164,32 @@ def _show(saved: dict) -> None:
         f"{result.dt:g}). Seed used: **{result.seed}** (enter it in the Seed box "
         "to repeat this exact ensemble).")
 
-    chosen = st.multiselect(
+    # Each ensemble has its own keys: a new model may have different species.
+    st.multiselect(
         "Species to plot", options=result.species, default=result.species,
         key=f"ens_species_{number}", help="Choose which species appear in the plot.",
-        disabled=busy.is_busy())
+        disabled=locked)
     kept = len(result.overlays)
-    c1, c2 = st.columns([1, 3])
-    show_runs = c1.toggle(
+    show_runs = st.toggle(
         "Show individual runs", key=f"ens_overlay_{number}", value=False,
-        disabled=busy.is_busy(),
+        disabled=locked,
         help=f"Draw individual runs as thin lines under the mean. The first "
              f"{kept} runs are kept for this.")
-    overlay_runs = 0
     if show_runs:
-        overlay_runs = c2.slider(
+        st.slider(
             "Number of runs shown", key=f"ens_overlay_n_{number}",
-            min_value=1, max_value=kept, value=min(10, kept), disabled=busy.is_busy(),
+            min_value=1, max_value=kept, value=min(10, kept), disabled=locked,
             help="How many individual runs to draw.")
+
+
+def _show_figure(saved: dict) -> None:
+    state = st.session_state
+    result = saved["result"]
+    number = saved["number"]
+    chosen = state.get(f"ens_species_{number}", result.species)
+    overlay_runs = 0
+    if state.get(f"ens_overlay_{number}"):
+        overlay_runs = state.get(f"ens_overlay_n_{number}", 0)
 
     if chosen:
         st.plotly_chart(ensemble_plot(result, chosen, overlay_runs),
@@ -175,7 +201,8 @@ def _show(saved: dict) -> None:
                      "peak and dip (means and bands use every point).")
         st.caption(note)
     else:
-        st.info("Choose at least one species to plot.")
+        st.info("Choose at least one species to plot (Species to plot, in the "
+                "control panel).")
 
     st.download_button(
         "Download CSV", data=saved["csv"],

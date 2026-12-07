@@ -2,7 +2,7 @@
 
 Why: Streamlit reruns the whole page whenever a control is used, and a rerun
 stops whatever was running. During a long ensemble, pressing another Run
-button or typing in the Model tab silently stopped the ensemble (M16 hand
+button or typing in the model text silently stopped the ensemble (M16 hand
 test). So while a job runs, every control on the page is disabled, and a
 banner at the top offers a Stop button, the only way to interrupt it.
 

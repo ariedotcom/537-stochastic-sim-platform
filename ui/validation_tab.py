@@ -2,7 +2,7 @@
 
 One button per test V1–V5, each showing figures, statistics and PASS/FAIL.
 V2 arrives in M11 and V4, V5 in M14. Each test uses its own fixed model and
-seeds (stochsim/validation.py), not the Model tab's text. Results are kept
+seeds (stochsim/validation.py), not the Simulate tab's model text. Results are kept
 in st.session_state, so they stay on screen while other tabs are used.
 """
 
@@ -37,8 +37,8 @@ def render() -> None:
     st.caption("Each test checks the simulator against known results (spec "
                "section 6). Tests use their own fixed models and seeds, so they "
                "give the same result every time.")
-    st.info("**These tests do not use the model in the Model tab.** Each test runs "
-            "its own fixed model, shown with the test below. Editing the Model tab "
+    st.info("**These tests do not use the model in the Simulate tab.** Each test runs "
+            "its own fixed model, shown with the test below. Editing the model text "
             "has no effect here.")
 
     # ---- V1 ---------------------------------------------------------------
@@ -112,7 +112,7 @@ def render() -> None:
         "seed-42 CSVs are byte-identical to each other, and seed 43 gives a "
         "different CSV, for the single run and for the ensemble.")
     _show_model("V3", EXAMPLE_MODEL, "the spec's example model (the same text the "
-                "Model tab starts with)")
+                "model text box starts with)")
     if st.button("Run V3", key="val_v3", type="primary", disabled=locked,
                  help="A few seconds."):
         state.val_v3_result = None
@@ -287,7 +287,7 @@ def _reference_script_help(locked: bool) -> None:
 
 def _show_model(test: str, text: str, description: str) -> None:
     """Show the exact model text a test runs, so it cannot be confused with
-    the Model tab's model."""
+    the Simulate tab's model."""
     st.markdown(f"**Model used by {test}** ({description}):")
     st.code(text.strip(), language=None)
 

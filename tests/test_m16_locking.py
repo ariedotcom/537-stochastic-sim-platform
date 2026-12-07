@@ -14,7 +14,7 @@ from ui import busy, ensemble_tab
 
 V1 = "J1: -> A; k1\nJ2: A -> ; k2\nA = 0\nk1 = 10\nk2 = 0.1\n"
 CONTROL_KINDS = ("button", "text_input", "number_input", "text_area", "multiselect",
-                 "toggle", "slider", "selectbox")
+                 "toggle", "slider", "selectbox", "segmented_control", "download_button")
 
 
 def controls(app):

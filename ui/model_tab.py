@@ -1,4 +1,13 @@
-"""Model tab (spec section 5, item 1). M1 builds the form and the text box.
+"""Model panel (spec section 5, item 1): the top-left quadrant of the
+Simulate tab (the separate Model tab before the layout change after M16).
+
+A toggle switches between two modes:
+  * GUI: the four form tables and the "Generate model text" button, which
+    writes the text and switches to Text entry.
+  * Text entry: the file upload, the "Model text" box and "Check model".
+Only one mode is drawn at a time, so the text and the tables are also kept
+in st.session_state (model_source, form_snapshot): Streamlit forgets the
+value of a widget that is not drawn.
 
 How the pieces fit together:
   * The four form tables are Streamlit data editors. Their contents are kept
@@ -121,6 +130,10 @@ def _constant_frame(rows: list[RateConstantRow]) -> pd.DataFrame:
 # Session state
 # --------------------------------------------------------------------------
 
+MODES = ["GUI", "Text entry"]
+DEFAULT_MODE = "Text entry"     # the example model is visible when the page loads
+
+
 def _init_state() -> None:
     state = st.session_state
     state.setdefault("reactions_df", _empty_frame(REACTION_COLUMNS))
@@ -133,37 +146,100 @@ def _init_state() -> None:
     # The reactions and events editors keep fixed keys and are never
     # redrawn, so typing in them is never interrupted.
     state.setdefault("tables_version", 0)
-    state.setdefault("model_text", EXAMPLE_MODEL)
+    # The model text. Streamlit forgets a widget's value when the widget is
+    # not drawn, and the text box is not drawn in GUI mode, so the text is
+    # kept here as well; everything that uses the model reads model_source.
+    state.setdefault("model_source", EXAMPLE_MODEL)
     # Becomes True the first time Generate is pressed (stricter messages).
     state.setdefault("generate_pressed", False)
+    state.setdefault("entry_mode", DEFAULT_MODE)
+
+
+def model_text() -> str:
+    """The model text as it is now (the text box's contents)."""
+    return st.session_state.get("model_source", EXAMPLE_MODEL)
+
+
+def _keep_a_mode() -> None:
+    """Clicking the selected mode would leave neither selected: keep it."""
+    state = st.session_state
+    if state.get("entry_mode") is None:
+        state.entry_mode = state.get("entry_mode_last", DEFAULT_MODE)
+
+
+def _clean(frame: pd.DataFrame) -> pd.DataFrame:
+    """An editor's returned table, ready to be drawn again later."""
+    frame = frame.copy()
+    if "boundary" in frame.columns:
+        frame["boundary"] = frame["boundary"].map(_ticked).astype("bool")
+    return _plain_index(frame)
 
 
 # --------------------------------------------------------------------------
-# Drawing the tab
+# Drawing the model panel (top-left quadrant of the Simulate tab)
 # --------------------------------------------------------------------------
 
 def render() -> None:
     _init_state()
     state = st.session_state
-    version = state.tables_version
+    pending = state.pop("pending_entry_mode", None)
+    if pending is not None:          # set by Generate, before the toggle is drawn
+        state.entry_mode = pending
 
-    st.subheader('Enter a model with the form, or enter one directly into the '
-                 '"Model text" box below')
-    st.caption("Fill in the tables, then press **Generate model text**. "
+    title, toggle = st.columns([1, 1], vertical_alignment="center")
+    title.markdown("#### Model")
+    toggle.segmented_control(
+        "Entry mode", MODES, key="entry_mode", on_change=_keep_a_mode,
+        disabled=busy.is_busy(), label_visibility="collapsed",
+        help="GUI: build the model with tables. Text entry: type, paste or "
+             "load the model text, and check it.")
+    mode = state.entry_mode or state.get("entry_mode_last", DEFAULT_MODE)
+    state.entry_mode_last = mode
+
+    if mode == "GUI":
+        _render_gui()
+    else:
+        _render_text()
+
+
+def _restore_tables() -> None:
+    """After Text entry mode, the editors start again: give them the tables
+    as they were last edited (otherwise the edits would be lost)."""
+    state = st.session_state
+    saved = state.get("form_snapshot")
+    if saved is None:
+        return
+    version = state.tables_version
+    for editor, table, name in [("reactions_editor", "reactions_df", "reactions"),
+                                (f"species_editor_{version}", "species_df", "species"),
+                                (f"constants_editor_{version}", "constants_df", "constants"),
+                                ("events_editor", "events_df", "events")]:
+        if editor not in state:
+            state[table] = saved[name]
+
+
+def _render_gui() -> None:
+    state = st.session_state
+    _restore_tables()
+    version = state.tables_version
+    locked = busy.is_busy()
+
+    st.caption("Fill in the tables, then press **Generate model text**: it writes "
+               "the model into the text box and switches to **Text entry**. "
                "Species and rate constants typed into a reaction are added "
                "to their tables automatically.")
 
     st.markdown("**Reactions** (one per row)")
     reactions = st.data_editor(
         state.reactions_df,
-        disabled=busy.is_busy(),
+        disabled=locked,
         key="reactions_editor",
         num_rows="dynamic",
         hide_index=True,
         width="stretch",
         column_config={
             "name": st.column_config.TextColumn(
-                "Name (optional)", help="e.g. J1. Unnamed reactions are named J1, J2, ... by position."),
+                "Name (optional)", width="small", help="e.g. J1. Unnamed reactions are named J1, J2, ... by position."),
             "reactants": st.column_config.TextColumn(
                 "Reactants", help="e.g. A + B, 2 A, or leave blank for none. At most 2 molecules."),
             "products": st.column_config.TextColumn(
@@ -181,7 +257,7 @@ def render() -> None:
     st.markdown("**Species**")
     species = st.data_editor(
         state.species_df,
-        disabled=busy.is_busy(),
+        disabled=locked,
         key=f"species_editor_{version}",
         num_rows="dynamic",
         hide_index=True,
@@ -199,7 +275,7 @@ def render() -> None:
     st.markdown("**Rate constants**")
     constants = st.data_editor(
         state.constants_df,
-        disabled=busy.is_busy(),
+        disabled=locked,
         key=f"constants_editor_{version}",
         num_rows="dynamic",
         hide_index=True,
@@ -214,7 +290,7 @@ def render() -> None:
     st.markdown("**Events** (one per row)")
     events = st.data_editor(
         state.events_df,
-        disabled=busy.is_busy(),
+        disabled=locked,
         key="events_editor",
         num_rows="dynamic",
         hide_index=True,
@@ -226,6 +302,9 @@ def render() -> None:
                 "Assignments", help="e.g. A = 0, or several separated by commas: A = 0, k1 = 2."),
         },
     )
+    # Kept so the tables survive a visit to Text entry mode (_restore_tables).
+    state.form_snapshot = {"reactions": _clean(reactions), "species": _clean(species),
+                           "constants": _clean(constants), "events": _clean(events)}
 
     # Add any species / rate constants that were typed into the reactions.
     new_species, new_constants, changed = sync_tables(
@@ -235,18 +314,28 @@ def render() -> None:
         # redraw just those two editors.
         state.species_df = _plain_index(_species_frame(new_species))
         state.constants_df = _plain_index(_constant_frame(new_constants))
+        state.form_snapshot["species"] = state.species_df
+        state.form_snapshot["constants"] = state.constants_df
         state.tables_version += 1
         st.rerun()
 
-    if st.button("Generate model text", type="primary", disabled=busy.is_busy(),
-                 help="Write the form's model into the text box below (replaces its contents)."):
-        # Allowed because the text box below has not been drawn yet in this run.
+    if st.button("Generate model text", key="generate_model", type="primary",
+                 disabled=locked,
+                 help="Write the form's model into the text box (replaces its "
+                      "contents) and switch to Text entry."):
         # From now on, also flag rows whose rate constant is missing even if
         # their reactants or products are blank (see reaction_problems).
         state.generate_pressed = True
-        state.model_text = generate_model_text(
+        text = generate_model_text(
             _reaction_rows(reactions), _species_rows(species),
             _constant_rows(constants), _event_rows(events))
+        state.model_source = text
+        state.pop("model_text", None)      # the text box takes model_source when drawn
+        # Problems in the form are shown again above the generated text.
+        state.generate_note = (text, reaction_problems(_reaction_rows(reactions),
+                                                       include_incomplete=True))
+        state.pending_entry_mode = "Text entry"
+        st.rerun()
 
     # Reaction cells that cannot be read are still written into the text as
     # typed when Generate is pressed; these messages tell the user straight away.
@@ -255,17 +344,22 @@ def render() -> None:
                                          include_incomplete=state.generate_pressed):
             st.error(problem)
 
-    st.divider()
-    st.subheader("Model text")
+
+def _render_text() -> None:
+    state = st.session_state
+    locked = busy.is_busy()
+    if "model_text" not in state:            # the text box was not drawn last time
+        state.model_text = state.model_source
+
     st.caption("When the page loads, this box holds an example model (from spec "
                "section 1) so you can try the app straight away. Replace it with "
-               "your own model, typed here, generated with the form above, or "
+               "your own model, typed here, generated in GUI mode, or "
                "loaded from a file. Uploaded or entered models must follow the same "
                "syntax as the example model. Lines starting with # are comments; "
                "they are optional and can be left out of your own models.")
     upload = st.file_uploader(
         "Load a model file (.txt)", type=["txt"], key="model_file",
-        disabled=busy.is_busy(),
+        disabled=locked,
         help="Replaces the text below with the file's contents. The file must "
              "follow the same syntax as the example model (spec section 2).")
     if upload is not None and state.get("model_file_loaded") != upload.file_id:
@@ -281,17 +375,26 @@ def render() -> None:
     note = state.get("model_file_note")
     if note is not None and upload is not None:
         (st.error if note[0] == "error" else st.success)(note[1])
-    st.text_area(
-        "Model text", key="model_text", height=360, label_visibility="collapsed",
-        disabled=busy.is_busy(),
-        help="Model language of spec section 2. Editing this text does not change the form.")
 
-    if st.button("Check model", key="check_model", disabled=busy.is_busy(),
+    generated = state.get("generate_note")
+    if generated is not None and generated[0] == state.model_text and generated[1]:
+        st.error("Some reaction cells in the form could not be read. They were "
+                 "written into the text as typed; fix them here or in GUI mode.")
+        for problem in generated[1]:
+            st.markdown(f"- {problem}")
+
+    st.text_area(
+        "Model text", key="model_text", height=220, label_visibility="collapsed",
+        disabled=locked,
+        help="Model language of spec section 2. Editing this text does not change the GUI tables.")
+    state.model_source = state.model_text
+
+    if st.button("Check model", key="check_model", disabled=locked,
                  help="Read the model text, check it, and show what was understood."):
-        state.last_check = (state.model_text, check_model(state.model_text))
+        state.last_check = (state.model_source, check_model(state.model_source))
     # Keep showing the result until the text is edited.
     last = state.get("last_check")
-    if last is not None and last[0] == state.model_text:
+    if last is not None and last[0] == state.model_source:
         show_check_results(last[1])
 
 
@@ -326,10 +429,16 @@ def show_check_results(model: CheckedModel) -> None:
     if not model.reactions:
         st.warning("No reactions found in the model text.")
         return
-    st.success("Model OK.")
+    # Warnings stay outside the expander, so they are seen without opening it.
     for problem in model.warnings:
         st.warning(problem.message)
+    with st.expander(":green-background[**Model OK.**] (expand for details)",
+                     icon=":material/check_circle:"):
+        _show_model_tables(model)
 
+
+def _show_model_tables(model: CheckedModel) -> None:
+    """Species, rate constants, reactions, stoichiometry matrix and events."""
     st.markdown("**Species**")
     st.dataframe(pd.DataFrame({
         "Species": model.species,

@@ -134,7 +134,7 @@ def test_tab_v1_button_shows_result(monkeypatch):
 
 def test_tab_shows_each_tests_own_model_and_says_model_tab_is_not_used():
     app = AppTest.from_file("../app.py", default_timeout=60).run()
-    assert any("do not use the model in the Model tab" in i.value for i in app.info)
+    assert any("do not use the model in the Simulate tab" in i.value for i in app.info)
     shown = [c.value for c in app.code]
     assert v.V1_MODEL.strip() in shown
     assert EXAMPLE_MODEL.strip() in shown

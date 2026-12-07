@@ -1,10 +1,12 @@
-"""Single run tab (spec section 5, item 2). Added in M6.
+"""Single run (spec section 5, item 2). Added in M6.
 
-End time, seed and a Run button; a species multiselect drives a Plotly step
-plot; the run can be downloaded as CSV.
+Since the layout change after M16 it is drawn in two parts of the Simulate
+tab: render_controls() in the control panel (end time, seed, Run, the
+result banner, species to plot) and render_figure() in the top-right
+quadrant (the Plotly step plot and Download CSV).
 
-The model is the text in the Model tab's text box. It is checked again here
-when Run is pressed, so a run always uses the text as it is now.
+The model is the text in the model panel's text box. It is checked again
+here when Run is pressed, so a run always uses the text as it is now.
 
 The finished run is kept in st.session_state, so choosing species in the
 multiselect (which reruns the page) does not lose it.
@@ -15,23 +17,22 @@ from __future__ import annotations
 import streamlit as st
 
 from stochsim.csv_output import run_to_csv
-from stochsim.examples import EXAMPLE_MODEL
 from stochsim import gillespie
 from stochsim.gillespie import single_run
 from stochsim.model import compile_model
 from stochsim.plots import PLOT_ROW_LIMIT, is_thinned, step_plot
-from ui import busy
+from ui import busy, model_tab
 from ui.run_helpers import (nothing_can_happen, runnable_model, seed_or_none,
                              show_model_notes)
 
 DEFAULT_T_END = 100.0
 
 
-def render() -> None:
+def render_controls() -> None:
+    """The Single run section of the control panel."""
     state = st.session_state
-    st.subheader("Single run")
-    st.caption("Simulates the model in the Model tab's text box once, "
-               "with the Gillespie direct method.")
+    st.markdown("#### Single run")
+    st.caption("Simulates the model once, with the Gillespie direct method.")
 
     locked = busy.is_busy()
     left, right = st.columns(2)
@@ -46,14 +47,25 @@ def render() -> None:
              "can be repeated.")
 
     if st.button("Run", key="single_run", type="primary", disabled=locked):
-        _start(state.get("model_text", EXAMPLE_MODEL), t_end, seed_text)
+        _start(model_tab.model_text(), t_end, seed_text)
     busy.slot("single", _run)              # long runs show their progress here (M16)
     busy.stopped_note("single", "The run was stopped before it finished, so there "
                                 "is no result. Press Run to start again.")
 
     result = state.get("single_result")
     if result is not None:
-        _show(result)
+        _show_controls(result)
+
+
+def render_figure() -> None:
+    """The top-right quadrant: the plot of the last single run."""
+    st.markdown("#### Single run plot")
+    result = st.session_state.get("single_result")
+    if result is None:
+        st.caption("Press **Run** in the Single run section of the control panel "
+                   "(bottom left) to see a run here.")
+        return
+    _show_figure(result)
 
 
 def _start(model_text: str, t_end: float, seed_text: str) -> None:
@@ -91,11 +103,11 @@ def _run(model_text: str, t_end: float, seed: int) -> None:
     }
 
 
-def _show(result: dict) -> None:
+def _show_controls(result: dict) -> None:
     state = st.session_state
     run = result["run"]
 
-    if result["model_text"] != state.get("model_text"):
+    if result["model_text"] != model_tab.model_text():
         st.info("The model text has changed since this run. Press Run to "
                 "simulate the current model.")
     show_model_notes(result["warnings"], result["stuck"])
@@ -115,10 +127,21 @@ def _show(result: dict) -> None:
         st.success(f"Run finished: {firings:,} reaction firing{'s' if firings != 1 else ''} "
                    f"up to time {result['t_end']:g}. " + seed_note)
 
-    chosen = st.multiselect(
+    st.multiselect(
         "Species to plot", options=run.species, default=run.species,
-        key=f"single_species_{result['number']}", disabled=busy.is_busy(),
+        key=_species_key(result), disabled=busy.is_busy(),
         help="Choose which species appear in the plot.")
+
+
+def _species_key(result: dict) -> str:
+    # Each run has its own key: a new model may have different species, and
+    # an old selection must not carry over.
+    return f"single_species_{result['number']}"
+
+
+def _show_figure(result: dict) -> None:
+    run = result["run"]
+    chosen = st.session_state.get(_species_key(result), run.species)
     if chosen:
         st.plotly_chart(step_plot(run, chosen, result["t_end"]),
                         key="single_plot", width="stretch")
@@ -129,7 +152,8 @@ def _show(result: dict) -> None:
                 "points that keeps every peak and dip. It looks the same at full "
                 "size; zooming in far shows the thinned line. The CSV has every row.")
     else:
-        st.info("Choose at least one species to plot.")
+        st.info("Choose at least one species to plot (Species to plot, in the "
+                "control panel).")
 
     st.download_button(
         "Download CSV", data=result["csv"],

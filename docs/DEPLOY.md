@@ -39,7 +39,7 @@ name, look for the closest match, or see Streamlit's own deployment guide
 ## Check the deployed app
 
 - [ ] The link opens the app for someone who is not signed in to anything
-  (try a private browser window).
+- [ ] Simulate tab → Check model shows "Model OK. (expand for details)" for the example model.
 - [ ] Model tab → Check model shows "Model OK." for the example model.
 - [ ] Single run and Ensemble run and download their CSVs.
 - [ ] Export tab shows "0 errors" for the SBML (this confirms python-libsbml

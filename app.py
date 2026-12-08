@@ -49,9 +49,15 @@ with tab_simulate:
 
 with tab_validation:
     validation_tab.render()
+    # Room under the last button: the page has no bottom padding, so the
+    # Simulate tab can fill the window (ui/simulate_tab.py).
+    st.space("xlarge")
 
 with tab_export:
     export_tab.render()
+    # Room under the last button: the page has no bottom padding, so the
+    # Simulate tab can fill the window (ui/simulate_tab.py).
+    st.space("xlarge")
 
 # Run a job that a Run button asked for, now that every tab is drawn
 # (locked). See ui/busy.py.

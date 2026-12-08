@@ -81,6 +81,26 @@ def render_panel() -> None:
                        "of a small model take about 2 minutes, so this may take "
                        f"{int(n_runs) / 10_000 * 2:,.0f} minutes or more. The progress "
                        "bar shows current run status.")
+        # Row 3 is always drawn (greyed out until there is a result), and the
+        # banner has a fixed place: otherwise, while a job runs, the browser
+        # kept showing the previous page's buttons there, still clickable
+        # (found in the browser test after M16).
+        c_csv, c_options = st.columns(2)
+        result = saved["result"] if saved else None
+        c_csv.download_button(
+            "Download CSV", data=saved["csv"] if saved else b"",
+            file_name=(f"ensemble_seed{result.seed}_N{result.n_runs}.csv" if saved
+                       else "ensemble.csv"),
+            mime="text/csv", key="ens_csv", disabled=locked or saved is None,
+            width="stretch",
+            help="Columns: time, then mean and SD of each species. One row per "
+                 "time point.")
+        # Plot display choices in a pop-up, so the controls fit the panel.
+        with c_options.popover("Plot options", icon=":material/tune:", width="stretch",
+                               disabled=locked or saved is None,
+                               help="Choose species, and show individual runs."):
+            if saved is not None:
+                _show_plot_controls(saved)
         if run_pressed:
             _start(model_tab.model_text(), int(n_runs), dt, t_end, seed_text)
         busy.slot("ensemble", _run)        # the progress bar appears here (M16)
@@ -88,21 +108,10 @@ def render_panel() -> None:
                                       "so there is no result. Press Run to start again.")
         if state.get("ens_error"):
             st.error(state.ens_error)
+        banner = st.empty()
         if saved is not None:
-            result = saved["result"]
-            c_csv, c_options = st.columns(2)
-            c_csv.download_button(
-                "Download CSV", data=saved["csv"],
-                file_name=f"ensemble_seed{result.seed}_N{result.n_runs}.csv",
-                mime="text/csv", key="ens_csv", disabled=locked, width="stretch",
-                help="Columns: time, then mean and SD of each species. One row per "
-                     "time point.")
-            # Plot display choices in a pop-up, so the controls fit the panel.
-            with c_options.popover("Plot options", icon=":material/tune:",
-                                   width="stretch", disabled=locked,
-                                   help="Choose species, and show individual runs."):
-                _show_plot_controls(saved)
-            _show_banner(saved)
+            with banner.container():
+                _show_banner(saved)
 
     with right:
         if saved is None:

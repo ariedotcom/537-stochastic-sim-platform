@@ -102,17 +102,42 @@ def step_plot(run: Run, species: list[str], t_end: float) -> go.Figure:
         xaxis_title="Time", yaxis_title="Molecule count",
         legend_title="Species", hovermode="x unified",
         margin=dict(l=10, r=10, t=30, b=10))
-    figure.update_xaxes(range=[0, t_end])
+    time_gridlines(figure, t_end)       # vertical gridlines, as on the ensemble plot
     if run.stopped_at_cap:
         figure.add_vline(x=float(run.times[-1]), line_dash="dash",
                          annotation_text="run stopped (firing limit)")
     return figure
 
 
-# Ensemble plot gridlines (team request, M16): every 5 time units, unless
-# that would be more than 200 lines.
-GRID_EVERY = 5
-MAX_GRIDLINES = 200
+# Vertical gridlines on the time axis (team requests, M16 and after): about
+# five labelled times across the axis at "nice" steps (1, 2 or 5 × a power of
+# ten), with each step between labels split into GRID_LINES_PER_LABEL parts
+# by thinner lines, whatever the end time.
+TIME_LABELS = 5
+GRID_LINES_PER_LABEL = 5
+
+
+def nice_step(span: float, labels: int = TIME_LABELS) -> float:
+    """The smallest of 1, 2, 5 × 10^k that gives at most about `labels`
+    steps across `span` (e.g. 100 -> 20, 1000 -> 200, 30 -> 10)."""
+    raw = span / labels
+    power = 10.0 ** np.floor(np.log10(raw))
+    for multiple in (1, 2, 5, 10):
+        if multiple * power >= raw * (1 - 1e-9):
+            return float(multiple * power)
+    return float(10 * power)
+
+
+def time_gridlines(figure: go.Figure, t_end: float) -> None:
+    """Time axis from 0 to t_end with labelled gridlines at nice steps and
+    thinner gridlines splitting each step into GRID_LINES_PER_LABEL parts."""
+    figure.update_xaxes(range=[0, t_end], showgrid=True)
+    if t_end > 0:
+        step = nice_step(t_end)
+        figure.update_xaxes(
+            tick0=0, dtick=step, gridcolor="rgba(128, 128, 128, 0.35)",
+            minor=dict(tick0=0, dtick=step / GRID_LINES_PER_LABEL, showgrid=True,
+                       gridcolor="rgba(128, 128, 128, 0.15)"))
 
 
 def ensemble_plot(result, species: list[str], overlay_runs: int = 0) -> go.Figure:
@@ -162,15 +187,8 @@ def ensemble_plot(result, species: list[str], overlay_runs: int = 0) -> go.Figur
         xaxis_title="Time", yaxis_title="Molecule count (mean ± 1 SD)",
         legend_title="Species", hovermode="x unified",
         margin=dict(l=10, r=10, t=30, b=10))
-    # Vertical gridlines as well as horizontal ones, so time values can be read
-    # off the ensemble plot (team request, M16): one every GRID_EVERY time
-    # units, as minor gridlines, so the axis labels stay automatic and
-    # uncrowded. For very long end times that would be a solid block of
-    # lines, so above MAX_GRIDLINES the automatic gridlines are used instead.
-    t_end = float(grid[-1])
-    figure.update_xaxes(range=[0, t_end], showgrid=True)
-    if 0 < t_end / GRID_EVERY <= MAX_GRIDLINES:
-        figure.update_xaxes(minor=dict(dtick=GRID_EVERY, tick0=0, showgrid=True))
+    # Vertical gridlines, so time values can be read off the plot.
+    time_gridlines(figure, float(grid[-1]))
     return figure
 
 

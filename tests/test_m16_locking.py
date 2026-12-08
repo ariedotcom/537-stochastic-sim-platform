@@ -87,3 +87,26 @@ def test_other_jobs_run_through_the_lock_too(button, result_key):
     assert not app.exception
     assert app.session_state[result_key] is not None
     assert app.session_state["busy_job"] is None
+
+
+def plot_options(app):
+    return [b for b in app.get("popover") if b.proto.popover.label == "Plot options"]
+
+
+def test_plot_options_are_greyed_out_while_a_job_runs(monkeypatch):
+    # Team report after M16: the ensemble's Plot options could still be opened
+    # during an ensemble. Both run panels always draw their Download CSV /
+    # Plot options row, so the browser cannot keep showing an old, clickable one.
+    app = AppTest.from_file("../app.py", default_timeout=60).run()
+    for options in plot_options(app):                    # nothing to plot yet
+        assert options.proto.popover.disabled
+    app.button(key="single_run").click().run()
+    app.number_input(key="ens_n").set_value(20).run()
+    app.button(key="ens_run").click().run()              # both have results
+    assert [o.proto.popover.disabled for o in plot_options(app)] == [False, False]
+    monkeypatch.setattr(busy, "run_pending", lambda: None)
+    app.button(key="ens_run").click().run()              # locked, ensemble waiting
+    assert not app.exception
+    assert [o.proto.popover.disabled for o in plot_options(app)] == [True, True]
+    assert app.download_button(key="ens_csv").disabled
+    assert app.download_button(key="single_csv").disabled

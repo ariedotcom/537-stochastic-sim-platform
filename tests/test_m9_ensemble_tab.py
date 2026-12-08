@@ -169,14 +169,32 @@ def test_overlays_over_budget_are_thinned_but_means_and_bands_are_not():
 
 
 
-def test_ensemble_plot_has_vertical_gridlines_every_5():
-    # Team request (M16): vertical gridlines every 5 time units.
+def test_ensemble_plot_has_vertical_gridlines_five_per_label():
+    # Team request: labels at nice steps (about 5 across the axis), and each
+    # step between labels split into 5 by thinner gridlines.
     xaxis = ensemble_plot(ensemble(t_end=20.0), ["A"]).layout.xaxis
-    assert xaxis.showgrid is True
-    assert xaxis.minor.showgrid is True and xaxis.minor.dtick == 5 and xaxis.minor.tick0 == 0
+    assert xaxis.showgrid is True and xaxis.tick0 == 0 and xaxis.dtick == 5
+    assert xaxis.minor.showgrid is True and xaxis.minor.dtick == 1 and xaxis.minor.tick0 == 0
 
 
-def test_very_long_end_time_falls_back_to_automatic_gridlines():
-    # 2,000 lines every 5 units would be a solid block: automatic ones instead.
+def test_long_end_time_keeps_five_gridlines_per_label():
+    # End time 10,000: labels every 2,000, gridlines every 400 (not every 5).
     xaxis = ensemble_plot(ensemble(n=2, t_end=10_000.0, dt=10.0), ["A"]).layout.xaxis
-    assert xaxis.showgrid is True and xaxis.minor.dtick is None
+    assert xaxis.dtick == 2000 and xaxis.minor.dtick == 400
+
+
+def test_nice_steps():
+    from stochsim.plots import nice_step
+    assert [nice_step(t) for t in (100, 1000, 30, 50, 20, 7, 0.5, 250)] == \
+        [20, 200, 10, 10, 5, 2, 0.1, 50]
+
+
+def test_single_run_plot_has_the_same_gridlines():
+    from stochsim.checker import check_model
+    from stochsim.gillespie import single_run
+    from stochsim.model import compile_model
+    from stochsim.plots import step_plot
+    run = single_run(compile_model(check_model("A -> ; k\nA = 3\nk = 1")), 1000.0, 1)
+    xaxis = step_plot(run, ["A"], 1000.0).layout.xaxis
+    assert xaxis.showgrid is True and xaxis.dtick == 200
+    assert xaxis.minor.showgrid is True and xaxis.minor.dtick == 40

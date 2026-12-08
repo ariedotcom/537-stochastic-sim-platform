@@ -54,28 +54,36 @@ def render_panel() -> None:
                  "the run can be repeated.")
         run_pressed = c_run.button("Run", key="single_run", type="primary",
                                    disabled=locked, width="stretch")
+        # Row 2 is always drawn (greyed out until there is a result), and the
+        # banner has a fixed place: otherwise, while a job runs, the browser
+        # kept showing the previous page's buttons there, still clickable
+        # (found in the browser test after M16).
+        c_csv, c_options = st.columns(2)
+        c_csv.download_button(
+            "Download CSV", data=result["csv"] if result else b"",
+            file_name=f"single_run_seed{result['seed'] if result else ''}.csv",
+            mime="text/csv", key="single_csv", disabled=locked or result is None,
+            width="stretch",
+            help="Columns: time, then one column per species. One row for the "
+                 "initial state and one row per reaction firing.")
+        # Plot display choices in a pop-up, so the controls fit the panel.
+        with c_options.popover("Plot options", icon=":material/tune:", width="stretch",
+                               disabled=locked or result is None,
+                               help="Choose which species to plot."):
+            if result is not None:
+                st.multiselect(
+                    "Species to plot", options=result["run"].species,
+                    default=result["run"].species, key=_species_key(result),
+                    disabled=locked, help="Choose which species appear in the plot.")
         if run_pressed:
             _start(model_tab.model_text(), t_end, seed_text)
         busy.slot("single", _run)          # long runs show their progress here (M16)
         busy.stopped_note("single", "The run was stopped before it finished, so "
                                     "there is no result. Press Run to start again.")
+        banner = st.empty()
         if result is not None:
-            c_csv, c_options = st.columns(2)
-            c_csv.download_button(
-                "Download CSV", data=result["csv"],
-                file_name=f"single_run_seed{result['seed']}.csv", mime="text/csv",
-                key="single_csv", disabled=locked, width="stretch",
-                help="Columns: time, then one column per species. One row for the "
-                     "initial state and one row per reaction firing.")
-            # Plot display choices in a pop-up, so the controls fit the panel.
-            with c_options.popover("Plot options", icon=":material/tune:",
-                                   width="stretch", disabled=locked,
-                                   help="Choose which species to plot."):
-                st.multiselect(
-                    "Species to plot", options=result["run"].species,
-                    default=result["run"].species, key=_species_key(result),
-                    disabled=locked, help="Choose which species appear in the plot.")
-            _show_banner(result)
+            with banner.container():
+                _show_banner(result)
 
     with right:
         if result is None:

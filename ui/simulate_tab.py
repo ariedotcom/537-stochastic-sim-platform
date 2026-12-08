@@ -113,7 +113,7 @@ CONTROLS_AND_PLOT = [1, 2]
 PANEL_LAYOUT = dict(
     legend=dict(orientation="h", yanchor="bottom", y=1.0, xanchor="right", x=1,
                 title_text=""),
-    margin=dict(l=10, r=10, t=24, b=6))
+    margin=dict(l=10, r=24, t=24, b=6))   # r: room for the last time label
 
 
 def render() -> None:

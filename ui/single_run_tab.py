@@ -65,10 +65,13 @@ def render_panel() -> None:
         busy.stopped_note("single", "The run was stopped before it finished, so "
                                     "there is no result. Press Run to start again.")
         if result is not None:
-            st.multiselect(
-                "Species to plot", options=result["run"].species,
-                default=result["run"].species, key=_species_key(result),
-                disabled=locked, help="Choose which species appear in the plot.")
+            # Plot display choices in a pop-up, so the controls fit the panel.
+            with st.popover("Plot options", icon=":material/tune:", width="stretch",
+                            disabled=locked, help="Choose which species to plot."):
+                st.multiselect(
+                    "Species to plot", options=result["run"].species,
+                    default=result["run"].species, key=_species_key(result),
+                    disabled=locked, help="Choose which species appear in the plot.")
             _show_banner(result)
 
     with right:
@@ -131,7 +134,7 @@ def _show_banner(result: dict) -> None:
             "without limit: check its rate constants, or use a shorter end time. "
             "The plot and CSV show the run up to where it stopped. " + seed_note)
     else:
-        st.success(f"Run finished: {firings:,} reaction firing{'s' if firings != 1 else ''} "
+        st.success(f"Run finished: {firings:,} firing{'s' if firings != 1 else ''} "
                    f"up to time {result['t_end']:g}. " + seed_note)
 
 

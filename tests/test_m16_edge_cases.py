@@ -93,7 +93,8 @@ def test_zero_rate_constant_also_explained_but_not_when_an_event_can_help():
 
 def test_how_to_use_guide_is_on_the_page():
     app = AppTest.from_file("../app.py", default_timeout=60).run()
-    assert any(e.label == "How to use this app" for e in app.expander)
+    # A pop-up button beside the title (layout change after M16).
+    assert any(b.proto.popover.label == "How to use this app" for b in app.get("popover"))
 
 
 

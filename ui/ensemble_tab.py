@@ -94,7 +94,11 @@ def render_panel() -> None:
         if state.get("ens_error"):
             st.error(state.ens_error)
         if saved is not None:
-            _show_plot_controls(saved)
+            # Plot display choices in a pop-up, so the controls fit the panel.
+            with st.popover("Plot options", icon=":material/tune:", width="stretch",
+                            disabled=locked,
+                            help="Choose species, and show individual runs."):
+                _show_plot_controls(saved)
             _show_banner(saved)
 
     with right:
@@ -188,9 +192,8 @@ def _show_banner(saved: dict) -> None:
                 "Run to simulate the current model.")
     show_model_notes(saved["warnings"], saved["stuck"])
     st.success(
-        f"Finished {result.n_runs:,} runs to time {result.t_end:g} in "
-        f"{saved['seconds']:.1f} s ({len(result.grid):,} time points, Δt = "
-        f"{result.dt:g}). Seed used: **{result.seed}**.")
+        f"Finished {result.n_runs:,} runs in {saved['seconds']:.1f} s (time 0–"
+        f"{result.t_end:g}, Δt = {result.dt:g}). Seed used: **{result.seed}**.")
 
 
 def _show_plot(saved: dict) -> None:

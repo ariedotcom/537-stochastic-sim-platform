@@ -186,7 +186,7 @@ def render() -> None:
     if pending is not None:          # set by Generate, before the toggle is drawn
         state.entry_mode = pending
 
-    title, toggle = st.columns([1, 1], vertical_alignment="center")
+    title, toggle = st.columns([1, 1.6], vertical_alignment="center")
     title.markdown("#### Model")
     toggle.segmented_control(
         "Entry mode", MODES, key="entry_mode", on_change=_keep_a_mode,
@@ -358,11 +358,22 @@ def _render_text() -> None:
                    "loaded from a file. Uploaded or entered models must follow the same "
                    "syntax as the example model. Lines starting with # are comments; "
                    "they are optional and can be left out of your own models.")
-    upload = st.file_uploader(
-        "Load a model file (.txt)", type=["txt"], key="model_file",
-        disabled=locked,
-        help="Replaces the text below with the file's contents. The file must "
-             "follow the same syntax as the example model (spec section 2).")
+    # Drawn out of order: the notes and the text box are placed first, but
+    # filled after the buttons below them, because a loaded file must reach
+    # st.session_state before the text box is drawn.
+    notes = st.container()
+    text_slot = st.container(key="model_text_slot")   # stretches (ui/simulate_tab.py)
+    c_check, c_load = st.columns(2)
+    check_pressed = c_check.button(
+        "Check model", key="check_model", disabled=locked, width="stretch",
+        help="Read the model text, check it, and show what was understood.")
+    with c_load.popover("Load file", disabled=locked, width="stretch",
+                        help="Replace the text with a .txt model file."):
+        upload = st.file_uploader(
+            "Load a model file (.txt)", type=["txt"], key="model_file",
+            disabled=locked,
+            help="Replaces the text with the file's contents. The file must "
+                 "follow the same syntax as the example model (spec section 2).")
     if upload is not None and state.get("model_file_loaded") != upload.file_id:
         # Load each uploaded file once, so later edits to the text are kept.
         state.model_file_loaded = upload.file_id
@@ -370,28 +381,30 @@ def _render_text() -> None:
         if problem:
             state.model_file_note = ("error", f"{upload.name} could not be loaded: {problem}")
         else:
-            state.model_text = text       # allowed: the text box is drawn below
+            state.model_text = text       # allowed: the text box is not drawn yet
             state.model_file_note = ("success", f"Loaded {upload.name} into the text box. "
                                                 "Press Check model to check it.")
-    note = state.get("model_file_note")
-    if note is not None and upload is not None:
-        (st.error if note[0] == "error" else st.success)(note[1])
 
-    generated = state.get("generate_note")
-    if generated is not None and generated[0] == state.model_text and generated[1]:
-        st.error("Some reaction cells in the form could not be read. They were "
-                 "written into the text as typed; fix them here or in GUI mode.")
-        for problem in generated[1]:
-            st.markdown(f"- {problem}")
+    with notes:
+        note = state.get("model_file_note")
+        if note is not None and upload is not None:
+            (st.error if note[0] == "error" else st.success)(note[1])
+        generated = state.get("generate_note")
+        if generated is not None and generated[0] == state.model_text and generated[1]:
+            st.error("Some reaction cells in the form could not be read. They were "
+                     "written into the text as typed; fix them here or in GUI mode.")
+            for problem in generated[1]:
+                st.markdown(f"- {problem}")
 
-    st.text_area(
-        "Model text", key="model_text", height=220, label_visibility="collapsed",
-        disabled=locked,
-        help="Model language of spec section 2. Editing this text does not change the GUI tables.")
+    with text_slot:
+        st.text_area(
+            "Model text", key="model_text", height="stretch",
+            label_visibility="collapsed", disabled=locked,
+            help="Model language of spec section 2. Editing this text does not "
+                 "change the GUI tables.")
     state.model_source = state.model_text
 
-    if st.button("Check model", key="check_model", disabled=locked,
-                 help="Read the model text, check it, and show what was understood."):
+    if check_pressed:
         state.last_check = (state.model_source, check_model(state.model_source))
     # Keep showing the result until the text is edited.
     last = state.get("last_check")

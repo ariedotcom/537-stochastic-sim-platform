@@ -3,7 +3,7 @@ run and Ensemble tabs combined, so the model can be read and edited next to
 the plots.
 
 Three panels that together fill the screen height, so the page does not
-scroll. The left column is 1/3 of the width, the right column 2/3:
+scroll. The left column is 1/4 of the width, the right column 3/4:
 
     +----------------+----------+---------------------+
     | Model panel    | Single   |  single-run plot    |
@@ -26,21 +26,25 @@ from __future__ import annotations
 import streamlit as st
 
 
-# Height of everything above the panels (title, help expander, tabs) plus a
+# Height of everything above the panels (title row, tabs) plus a
 # small margin below them, in pixels. The panels share the rest of the window.
-TOP = 205
+TOP = 140
 GAP = 16           # between the two right-hand panels
 SINGLE_SHARE = 0.45  # of the right column's height; the ensemble panel (more
                      # controls) gets the rest
 PANEL_PADDING = 34  # a panel's padding and border, top plus bottom
 BANNER = 80        # the "Running …" banner (ui/busy.py): panels shrink by this
+MIN_TEXT = 220    # the model text box never gets shorter than this
 MIN_PLOT = 140     # plots never get smaller than this; the panel scrolls instead
 
 _STYLE = f"""<style>
-/* Less empty space above and below the page content. */
-.stMainBlockContainer {{ padding-top: 2.5rem !important; padding-bottom: 0 !important; }}
-/* A smaller page title, so the panels get more of the window. */
-.stMainBlockContainer h1 {{ font-size: 2rem !important; padding: 0 0 0.25rem 0 !important; }}
+/* Page (applies to every tab): Streamlit's empty header bar is hidden (it
+   overlapped the title once the space above the page was reduced), and
+   there is less empty space above and below the content. */
+[data-testid="stHeader"] {{ display: none !important; }}
+.stMainBlockContainer {{ padding-top: 1rem !important; padding-bottom: 0 !important; }}
+/* A smaller page title, in one row with the "How to use" button (app.py). */
+.stMainBlockContainer h1 {{ font-size: 1.75rem !important; padding: 0 !important; }}
 
 /* Panel heights follow the window: --top is the room above the panels (more
    while a job runs, for the "Running …" banner). */
@@ -52,6 +56,11 @@ _STYLE = f"""<style>
 /* "flex: 0 0 auto" stops Streamlit's layout from overriding the height. */
 .st-key-sim_model_panel, .st-key-sim_single_panel, .st-key-sim_ensemble_panel {{
     height: var(--h) !important; flex: 0 0 auto !important; overflow-y: auto !important; }}
+
+/* Model panel: the text box fills the height its neighbours leave. */
+[data-testid="stLayoutWrapper"]:has(> .st-key-model_text_slot) {{
+    flex: 1 1 0 !important; min-height: {MIN_TEXT}px; }}
+.st-key-model_text_slot {{ height: 100%; }}
 
 /* Run panels: the row of [controls | plot] fills the panel (its height minus
    the panel's padding and border); the controls scroll if they are taller,
@@ -72,15 +81,22 @@ _STYLE = f"""<style>
 /* Slimmer result banners inside the run panels. */
 .st-key-sim_single_panel [data-testid="stAlertContainer"],
 .st-key-sim_ensemble_panel [data-testid="stAlertContainer"] {{
-    padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; }}
+    padding: 0.4rem 0.75rem !important; }}
+.st-key-sim_single_panel [data-testid="stAlertContainer"] p,
+.st-key-sim_ensemble_panel [data-testid="stAlertContainer"] p {{
+    font-size: 0.875rem !important; }}
 /* Elements keep their own height (Streamlit would otherwise squash them,
    e.g. the model text box); only the plots stretch. */
 [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"] {{ flex-shrink: 0; }}
 </style>"""
 
 
+# The model panel takes the left quarter (model lines are short), the run
+# panels the rest.
+MODEL_AND_RUNS = [1, 3]
+
 # Inside each run panel: controls on the left, the plot on the right.
-CONTROLS_AND_PLOT = [1, 2.2]
+CONTROLS_AND_PLOT = [1, 2]
 
 # The plots are short in a panel, so their legends go in one row above the
 # plot instead of a column beside it (a column would need scrolling).
@@ -93,7 +109,7 @@ PANEL_LAYOUT = dict(
 def render() -> None:
     from ui import ensemble_tab, model_tab, single_run_tab   # they import PANEL_LAYOUT
     st.html(_STYLE)
-    left, right = st.columns([1, 2])
+    left, right = st.columns(MODEL_AND_RUNS)
     model_box = left.container(border=True, key="sim_model_panel")
     single_box = right.container(border=True, key="sim_single_panel")
     ensemble_box = right.container(border=True, key="sim_ensemble_panel")

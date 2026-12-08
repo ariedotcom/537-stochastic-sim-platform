@@ -20,6 +20,20 @@ from stochsim.examples import EXAMPLE_MODEL
 DECAY = "J1: A -> ; k\nA = 20\nk = 0.5\n"
 
 
+def popover_labels(app):
+    return [b.proto.popover.label for b in app.get("popover")]
+
+
+def outer_columns(app):
+    """The Simulate tab's two columns: model panel, run panels."""
+    from ui.simulate_tab import MODEL_AND_RUNS
+    total = sum(MODEL_AND_RUNS)
+    found = [c for c in app.columns
+             if any(abs(c.weight - w / total) < 1e-6 for w in MODEL_AND_RUNS)]
+    assert len(found) == 2
+    return found
+
+
 def new_app():
     return AppTest.from_file("../app.py", default_timeout=60).run()
 
@@ -30,12 +44,12 @@ def mode(app, value):
 
 
 def test_tabs_and_panels():
-    """Left column 1/3 of the width (the model), right column 2/3."""
+    """Left column 1/4 of the width (the model), right column 3/4."""
     app = new_app()
     assert not app.exception
     assert [t.label for t in app.tabs] == ["Simulate", "Validation", "Export"]
-    left, right = [c for c in app.columns if round(c.weight, 2) in (0.33, 0.67)]
-    assert round(left.weight, 2) == 0.33 and round(right.weight, 2) == 0.67
+    left, right = outer_columns(app)
+    assert left.weight == 0.25 and right.weight == 0.75
     assert "#### Model" in [m.value for m in left.markdown]
     headings = [m.value for m in right.markdown]
     assert "##### Single run" in headings and "##### Ensemble" in headings
@@ -56,6 +70,8 @@ def test_text_entry_mode_has_upload_text_box_and_check():
     assert len(app.text_area) == 1 and len(app.data_editor) == 0
     assert app.text_area[0].value == EXAMPLE_MODEL
     assert app.button(key="check_model")
+    # The upload slot is in the "Load file" pop-up, beside Check model.
+    assert "Load file" in popover_labels(app)
     assert any(u.label == "Load a model file (.txt)" for u in app.get("file_uploader"))
 
 
@@ -146,7 +162,7 @@ def test_each_run_panel_has_its_controls_banner_plot_and_csv():
     app.number_input(key="ens_n").set_value(20).run()
     app.button(key="ens_run").click().run()
     assert not app.exception
-    left, right = [c for c in app.columns if round(c.weight, 2) in (0.33, 0.67)]
+    left, right = outer_columns(app)
     assert not left.success and not left.get("plotly_chart")
     assert any("Seed used: **42**" in s.value for s in right.success)
     assert any("Finished 20 runs" in s.value for s in right.success)
@@ -204,3 +220,31 @@ def test_run_panels_have_controls_left_and_plot_right():
     assert len(single_controls.multiselect) == 1 and len(ens_controls.toggle) == 1
     assert len(single_plot.get("plotly_chart")) == 1 and len(ens_plot.get("plotly_chart")) == 1
     assert not single_plot.button and not ens_plot.button
+
+
+def test_plot_display_choices_are_in_plot_options_popups():
+    app = new_app()
+    app.text_input(key="single_seed").set_value("1").run()
+    app.button(key="single_run").click().run()
+    app.number_input(key="ens_n").set_value(20).run()
+    app.button(key="ens_run").click().run()
+    assert not app.exception
+    boxes = [b for b in app.get("popover") if b.proto.popover.label == "Plot options"]
+    assert len(boxes) == 2
+    single, ensemble = boxes
+    assert len(single.multiselect) == 1
+    assert len(ensemble.multiselect) == 1 and len(ensemble.toggle) == 1
+    # Download CSV stays outside the pop-ups, always in view.
+    assert not single.get("download_button") and not ensemble.get("download_button")
+
+
+def test_model_text_box_stretches_and_header_is_one_row():
+    from ui import simulate_tab
+    style = simulate_tab._STYLE
+    assert ".st-key-model_text_slot" in style
+    assert '[data-testid="stHeader"] { display: none' in style
+    source = (Path(simulate_tab.__file__).parent / "model_tab.py").read_text()
+    assert 'height="stretch"' in source
+    app = new_app()
+    assert "How to use this app" in popover_labels(app)
+    assert not any(e.label == "How to use this app" for e in app.expander)

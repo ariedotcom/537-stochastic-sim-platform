@@ -47,7 +47,9 @@ def render_panel() -> None:
     with left.container(key="ens_controls"):      # scrolls if taller than the panel
         st.markdown("##### Ensemble",
                     help="Runs the model in the model panel N times and shows the "
-                         "mean and standard deviation (SD) of every species over time.")
+                         "mean and standard deviation (SD) of every species over "
+                         "time. In the plot, lines are the mean over all runs and "
+                         "shaded bands are mean ± 1 SD.")
         c1, c2 = st.columns(2)
         n_runs = c1.number_input(
             "Number of runs N", key="ens_n", min_value=2, value=DEFAULT_RUNS, step=100,
@@ -59,15 +61,19 @@ def render_panel() -> None:
             disabled=locked, format="%g",
             help="Runs are read off at times 0, Δt, 2Δt, … up to the end time. "
                  f"At most {GRID_POINT_LIMIT:,} time points.")
-        c3, c4 = st.columns(2)
+        # Row 2: end time, seed, Run. Row 3: Download CSV, Plot options.
+        # Compact, so the result banner below fits on a small laptop screen.
+        c3, c4, c_run = st.columns([1, 1, 0.8], vertical_alignment="bottom")
         t_end = c3.number_input(
             "End time", key="ens_t_end", min_value=0.0, value=DEFAULT_T_END,
             disabled=locked, format="%g",
             help="Each run goes from time 0 to this time, in the model's time units.")
         seed_text = c4.text_input(
-            "Seed (optional)", key="ens_seed", value="", disabled=locked,
-            help="A whole number, e.g. 42. The same seed gives exactly the same "
-                 "ensemble. Leave blank and a seed is chosen for you and shown.")
+            "Seed", key="ens_seed", value="", placeholder="optional", disabled=locked,
+            help="Optional. A whole number, e.g. 42. The same seed gives exactly the "
+                 "same ensemble. Leave blank and a seed is chosen for you and shown.")
+        run_pressed = c_run.button("Run", key="ens_run", type="primary",
+                                   disabled=locked, width="stretch")
         if n_runs > LARGE_N:
             # Team decision (M16): no cap on N, but a warning for large values.
             st.warning(f"**N = {int(n_runs):,} is a large number of runs, so the "
@@ -75,17 +81,6 @@ def render_panel() -> None:
                        "of a small model take about 2 minutes, so this may take "
                        f"{int(n_runs) / 10_000 * 2:,.0f} minutes or more. The progress "
                        "bar shows current run status.")
-        c_run, c_csv = st.columns(2, vertical_alignment="center")
-        run_pressed = c_run.button("Run", key="ens_run", type="primary",
-                                   disabled=locked, width="stretch")
-        if saved is not None:
-            result = saved["result"]
-            c_csv.download_button(
-                "Download CSV", data=saved["csv"],
-                file_name=f"ensemble_seed{result.seed}_N{result.n_runs}.csv",
-                mime="text/csv", key="ens_csv", disabled=locked, width="stretch",
-                help="Columns: time, then mean and SD of each species. One row per "
-                     "time point.")
         if run_pressed:
             _start(model_tab.model_text(), int(n_runs), dt, t_end, seed_text)
         busy.slot("ensemble", _run)        # the progress bar appears here (M16)
@@ -94,10 +89,18 @@ def render_panel() -> None:
         if state.get("ens_error"):
             st.error(state.ens_error)
         if saved is not None:
+            result = saved["result"]
+            c_csv, c_options = st.columns(2)
+            c_csv.download_button(
+                "Download CSV", data=saved["csv"],
+                file_name=f"ensemble_seed{result.seed}_N{result.n_runs}.csv",
+                mime="text/csv", key="ens_csv", disabled=locked, width="stretch",
+                help="Columns: time, then mean and SD of each species. One row per "
+                     "time point.")
             # Plot display choices in a pop-up, so the controls fit the panel.
-            with st.popover("Plot options", icon=":material/tune:", width="stretch",
-                            disabled=locked,
-                            help="Choose species, and show individual runs."):
+            with c_options.popover("Plot options", icon=":material/tune:",
+                                   width="stretch", disabled=locked,
+                                   help="Choose species, and show individual runs."):
                 _show_plot_controls(saved)
             _show_banner(saved)
 
@@ -212,9 +215,9 @@ def _show_plot(saved: dict) -> None:
     figure.update_layout(**PANEL_LAYOUT)
     st.plotly_chart(figure,
                     key="ens_plot", width="stretch", height="stretch")
-    note = "Lines: mean over all runs. Shaded bands: mean ± 1 SD."
+    # "Lines: mean, bands: ± 1 SD" is in the Ensemble heading's help and the
+    # y-axis title, so the plot keeps that line of height.
     if overlays_thinned(result, len(chosen), overlay_runs):
-        note += (" With this many runs, species and time points, individual "
-                 "runs are drawn from a thinned set of points that keeps every "
-                 "peak and dip (means and bands use every point).")
-    st.caption(note)
+        st.caption("With this many runs, species and time points, individual "
+                   "runs are drawn from a thinned set of points that keeps every "
+                   "peak and dip (means and bands use every point).")

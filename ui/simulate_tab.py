@@ -32,7 +32,7 @@ TOP = 140
 GAP = 16           # between the two right-hand panels
 SINGLE_SHARE = 0.45  # of the right column's height; the ensemble panel (more
                      # controls) gets the rest
-PANEL_PADDING = 34  # a panel's padding and border, top plus bottom
+PANEL_PADDING = 26  # a run panel's padding (0.75rem) and border, top plus bottom
 BANNER = 80        # the "Running …" banner (ui/busy.py): panels shrink by this
 MIN_TEXT = 220    # the model text box never gets shorter than this
 MIN_PLOT = 140     # plots never get smaller than this; the panel scrolls instead
@@ -69,6 +69,16 @@ _STYLE = f"""<style>
 .st-key-sim_ensemble_panel > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
 .st-key-single_controls, .st-key-ens_controls {{
     height: calc(var(--h) - {PANEL_PADDING}px) !important; }}
+/* Run panels: thinner padding, and the controls closer together, so the
+   plots are taller and the controls fit a small laptop screen. */
+.st-key-sim_single_panel, .st-key-sim_ensemble_panel {{ padding: 0.75rem !important; }}
+.st-key-single_controls, .st-key-ens_controls {{ gap: 0.5rem !important; }}
+/* Number boxes in the run controls without their - / + buttons, so the
+   narrow boxes show the whole number (arrow keys still step). */
+.st-key-single_controls [data-testid="stNumberInputStepDown"],
+.st-key-single_controls [data-testid="stNumberInputStepUp"],
+.st-key-ens_controls [data-testid="stNumberInputStepDown"],
+.st-key-ens_controls [data-testid="stNumberInputStepUp"] {{ display: none !important; }}
 .st-key-single_controls, .st-key-ens_controls {{
     overflow-y: auto !important; flex: 0 0 auto !important; padding-right: 0.25rem; }}
 .st-key-sim_single_panel [data-testid="stColumn"] > [data-testid="stVerticalBlock"],
@@ -103,7 +113,7 @@ CONTROLS_AND_PLOT = [1, 2]
 PANEL_LAYOUT = dict(
     legend=dict(orientation="h", yanchor="bottom", y=1.0, xanchor="right", x=1,
                 title_text=""),
-    margin=dict(l=10, r=10, t=28, b=10))
+    margin=dict(l=10, r=10, t=24, b=6))
 
 
 def render() -> None:

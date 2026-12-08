@@ -39,35 +39,38 @@ def render_panel() -> None:
         st.markdown("##### Single run",
                     help="Simulates the model in the model panel once, with the "
                          "Gillespie direct method.")
-        c_end, c_seed = st.columns(2)
+        # Row 1: end time, seed, Run. Row 2: Download CSV, Plot options.
+        # Compact, so the result banner below fits on a small laptop screen.
+        c_end, c_seed, c_run = st.columns([1, 1, 0.8], vertical_alignment="bottom")
         t_end = c_end.number_input(
             "End time", key="single_t_end", min_value=0.0, value=DEFAULT_T_END,
             disabled=locked, format="%g",
             help="The run goes from time 0 to this time, in the model's time units.")
         seed_text = c_seed.text_input(
-            "Seed (optional)", key="single_seed", value="", disabled=locked,
-            help="A whole number, e.g. 42. The same seed gives exactly the same run. "
-                 "Leave blank and a seed is chosen for you and shown, so the run "
-                 "can be repeated.")
-        c_run, c_csv = st.columns(2, vertical_alignment="center")
+            "Seed", key="single_seed", value="", placeholder="optional",
+            disabled=locked,
+            help="Optional. A whole number, e.g. 42. The same seed gives exactly the "
+                 "same run. Leave blank and a seed is chosen for you and shown, so "
+                 "the run can be repeated.")
         run_pressed = c_run.button("Run", key="single_run", type="primary",
                                    disabled=locked, width="stretch")
-        if result is not None:
-            c_csv.download_button(
-                "Download CSV", data=result["csv"],
-                file_name=f"single_run_seed{result['seed']}.csv", mime="text/csv",
-                key="single_csv", disabled=locked, width="stretch",
-                help="Columns: time, then one column per species. One row for the "
-                     "initial state and one row per reaction firing.")
         if run_pressed:
             _start(model_tab.model_text(), t_end, seed_text)
         busy.slot("single", _run)          # long runs show their progress here (M16)
         busy.stopped_note("single", "The run was stopped before it finished, so "
                                     "there is no result. Press Run to start again.")
         if result is not None:
+            c_csv, c_options = st.columns(2)
+            c_csv.download_button(
+                "Download CSV", data=result["csv"],
+                file_name=f"single_run_seed{result['seed']}.csv", mime="text/csv",
+                key="single_csv", disabled=locked, width="stretch",
+                help="Columns: time, then one column per species. One row for the "
+                     "initial state and one row per reaction firing.")
             # Plot display choices in a pop-up, so the controls fit the panel.
-            with st.popover("Plot options", icon=":material/tune:", width="stretch",
-                            disabled=locked, help="Choose which species to plot."):
+            with c_options.popover("Plot options", icon=":material/tune:",
+                                   width="stretch", disabled=locked,
+                                   help="Choose which species to plot."):
                 st.multiselect(
                     "Species to plot", options=result["run"].species,
                     default=result["run"].species, key=_species_key(result),

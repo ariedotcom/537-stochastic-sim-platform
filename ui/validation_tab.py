@@ -82,13 +82,19 @@ def render() -> None:
     st.caption("V2 is judged against a Tellurium reference built into the app "
                f"(made with {v.BUILTIN_REFERENCE_MADE_WITH} by the script below), so "
                "Tellurium does not need to be installed. The reference and its script "
-               "are here for checking; nothing needs to be downloaded to run V2.")
-    _reference_downloads(locked)
-    user_reference = _user_reference_upload(locked)
-    _layout("V2", state.get("val_v2_result"),
-            lambda: _show_model("V2", v.V2_MODEL, "the V2 model from spec section 6, "
-                                "which is the spec's example model"),
-            _v2_banner, lambda r, sec: _v2_figures(r, sec, user_reference), _v2_tables)
+               "are below for checking; nothing needs to be downloaded to run V2.")
+    # The reference download, the script and the optional upload go below the
+    # model and figures (team request). The upload is read first, because the
+    # V2 plot shows it, so the two parts are drawn into containers out of order.
+    results, extras = st.container(), st.container()
+    with extras:
+        _reference_downloads(locked)
+        user_reference = _user_reference_upload(locked)
+    with results:
+        _layout("V2", state.get("val_v2_result"),
+                lambda: _show_model("V2", v.V2_MODEL, "the V2 model from spec section 6, "
+                                    "which is the spec's example model"),
+                _v2_banner, lambda r, sec: _v2_figures(r, sec, user_reference), _v2_tables)
 
     st.divider()
 

@@ -209,9 +209,28 @@ def test_v3_model_left_figures_right_banner_above_tables_below():
     assert any("Press **Run V1** above" in c.value for c in pairs[1].caption)
 
 
-def test_v2_run_button_comes_before_the_reference_downloads():
+def test_v2_run_button_first_and_reference_extras_below_the_figures():
+    # Team request: Run V2 comes first; the reference download, the script
+    # and the optional upload are below the model and figures.
     from pathlib import Path
     source = (Path(__file__).resolve().parent.parent / "ui" / "validation_tab.py").read_text()
     v2 = source[source.index("# ---- V2"):source.index("# ---- V3")]
-    assert v2.index('key="val_v2"') < v2.index("_reference_downloads(locked)")
-    assert v2.index('key="val_v2"') < v2.index("_user_reference_upload(locked)")
+    assert v2.index('key="val_v2"') < v2.index("results, extras = st.container(), st.container()")
+    assert "are below for checking" in v2
+    app = AppTest.from_file("../app.py", default_timeout=120).run()
+    app.button(key="val_v2").click().run()
+    assert not app.exception
+    # Page order: V2's PASS banner (above its model and figures) comes before
+    # the reference download.
+    flat = []
+
+    def walk(node):
+        flat.append(node)
+        for child in getattr(node, "children", {}).values():
+            walk(child)
+    walk(app.main)
+    banner_at = next(i for i, n in enumerate(flat) if type(n).__name__ == "Success"
+                     and "built-in Tellurium reference" in n.value)
+    download_at = next(i for i, n in enumerate(flat)
+                       if getattr(n, "key", None) == "val_v2_reference")
+    assert banner_at < download_at

@@ -124,11 +124,12 @@ def test_v4_legend_lists_means_then_sd_bands(v4):
         "A (with 49 events): ± 1 SD", "A (without events): ± 1 SD"]
 
 
-def test_v2_legend_is_unchanged():
-    # Only V4 was asked for; V2 (same plot function) keeps its short legend.
+def test_v2_legend_is_short():
+    # Only V4 was asked for a full legend; V2 (same plot function) keeps its
+    # short one ("ours" became "simulator", team request after M16).
     from types import SimpleNamespace
     import numpy as np
     g = np.array([0.0, 1.0]); m = np.ones((2, 1)); s = np.zeros((2, 1))
     fake = SimpleNamespace(grid=g, species=["A"], ours_mean=m, ours_sd=s, ref_mean=m, ref_sd=s)
     shown = [t.name for t in v2_plot(fake).data if t.showlegend is not False]
-    assert shown == ["A (ours)", "A (Tellurium)"]
+    assert shown == ["A (simulator)", "A (Tellurium)"]

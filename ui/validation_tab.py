@@ -73,32 +73,19 @@ def render() -> None:
         "so that two agreeing simulators pass about 99% of the time (team decision, M11).")
     _show_model("V2", v.V2_MODEL, "the V2 model from spec section 6, which is the "
                 "spec's example model")
-    reference = None
-    if v.tellurium_available():
-        st.caption("Tellurium is installed here, so V2 runs it directly.")
-        ready = True
-    else:
-        st.caption("Tellurium is not installed here (it is not on the public app), "
-                   "so V2 needs a reference file made on a computer with Tellurium:")
-        _reference_script_help(locked)
-        upload = st.file_uploader("Tellurium reference CSV", type=["csv"], key="val_v2_csv",
-                                  disabled=locked)
-        ready = upload is not None
-        if upload is not None:
-            try:
-                species = v.compiled(v.V2_MODEL).species
-                reference = v.read_reference_csv(upload.getvalue().decode("utf-8"), species)
-            except (ValueError, UnicodeDecodeError) as problem:
-                st.error(f"This file cannot be used: {problem}")
-                ready = False
-    if st.button("Run V2", key="val_v2", type="primary", disabled=not ready or locked,
+    st.caption("V2 is judged against a Tellurium reference built into the app "
+               f"(made with {v.BUILTIN_REFERENCE_MADE_WITH} by the script below), so "
+               "Tellurium does not need to be installed.")
+    _reference_downloads(locked)
+    user_reference = _user_reference_upload(locked)
+    if st.button("Run V2", key="val_v2", type="primary", disabled=locked,
                  help="About 10 seconds."):
         state.val_v2_result = None
-        busy.request("v2", "V2", reference=reference)
+        busy.request("v2", "V2", reference=None)     # the built-in reference
     busy.slot("v2", _run_v2)
     busy.stopped_note("v2", "V2 was stopped before it finished. Press Run V2 to start again.")
     if state.get("val_v2_result"):
-        _show_v2(*state.val_v2_result)
+        _show_v2(*state.val_v2_result, user_reference=user_reference)
 
     st.divider()
 
@@ -185,7 +172,7 @@ def _run_v1() -> None:
 
 
 def _run_v2(reference) -> None:
-    with st.spinner("V2: running both simulators…"):
+    with st.spinner("V2: running the simulator (the Tellurium reference is built in)…"):
         _timed("val_v2_result", lambda: v.run_v2(reference))
 
 
@@ -267,22 +254,61 @@ def _show_v5(result: v.V5Result, seconds: float) -> None:
 REFERENCE_SCRIPT = Path(__file__).resolve().parent.parent / "validation" / "tellurium_reference.py"
 
 
-def _reference_script_help(locked: bool) -> None:
-    """Steps, a download button and a copyable view of the reference script."""
-    st.markdown(
-        "1. Download the script below (or copy it into a file named "
-        "`tellurium_reference.py`).\n"
-        "2. On a computer with Python, in a Terminal, in the folder with the script: "
-        "`pip install tellurium`, then `python tellurium_reference.py` (about half a "
-        "minute). It needs nothing else from this app.\n"
-        "3. Upload the `tellurium_reference.csv` it writes here, then press **Run V2**.")
+def _reference_downloads(locked: bool) -> None:
+    """The built-in reference CSV, and the script that made it."""
+    st.download_button("Download the built-in reference (tellurium_reference.csv)",
+                       data=v.BUILTIN_REFERENCE.read_bytes(),
+                       file_name="tellurium_reference.csv", mime="text/csv",
+                       key="val_v2_reference", disabled=locked,
+                       help="Means and SDs of 500 Tellurium runs at t = 0, 0.5, …, 50, "
+                            "in the same format as the ensemble CSV.")
     script = REFERENCE_SCRIPT.read_text()
-    st.download_button("Download tellurium_reference.py", data=script,
-                       file_name="tellurium_reference.py", mime="text/x-python",
-                       key="val_v2_script", disabled=locked,
-                       help="A standalone Python script; it needs only Tellurium.")
-    with st.expander("Show the script (copy button at its top right)"):
-        st.code(script, language="python")
+    with st.expander("Show the script that made the reference"):
+        st.markdown(
+            "A standalone Python script that needs only Tellurium. To make your "
+            "own reference: `pip install tellurium`, then `python "
+            "tellurium_reference.py` in a Terminal, in the script's folder (under a "
+            "minute). It writes `tellurium_reference.csv` next to it.")
+        # The download button sits just above the code box's copy button.
+        _, download = st.columns([3, 1])
+        download.download_button("Download script", data=script,
+                                 file_name="tellurium_reference.py",
+                                 mime="text/x-python", key="val_v2_script",
+                                 disabled=locked, icon=":material/download:",
+                                 width="stretch",
+                                 help="Save the script as tellurium_reference.py.")
+        st.code(script, language="python", height=420)   # scrolls inside
+
+
+def _user_reference_upload(locked: bool):
+    """Optional: the user's own Tellurium reference, plotted as a third set of
+    lines but not used in the pass/fail calculation. Returns (grid, mean, sd)
+    or None."""
+    upload = st.file_uploader(
+        "Optional: upload your own Tellurium reference CSV", type=["csv"],
+        key="val_v2_csv", disabled=locked,
+        help="For comparison only. It is not used in V2's pass/fail calculation, "
+             "which always uses the built-in reference.")
+    st.caption("**Optional, and not part of the test.** V2 passes or fails on the "
+               "built-in reference only. An uploaded file (made with the script "
+               "above) is added to the V2 plot as a third set of lines, "
+               "\"(Tellurium, user)\".")
+    if upload is None:
+        return None
+    try:
+        species = v.compiled(v.V2_MODEL).species
+        reference = v.read_reference_csv(upload.getvalue().decode("utf-8"), species)
+    except (ValueError, UnicodeDecodeError, IndexError) as problem:
+        st.error(f"This file cannot be used: {problem}")
+        return None
+    if not _has_v2_result():
+        st.info(f"Loaded {upload.name}. Press **Run V2**: it will be plotted next "
+                "to the built-in reference.")
+    return reference
+
+
+def _has_v2_result() -> bool:
+    return bool(st.session_state.get("val_v2_result"))
 
 
 def _show_model(test: str, text: str, description: str) -> None:
@@ -310,15 +336,21 @@ def _show_v1(result: v.V1Result, seconds: float) -> None:
                "standard error at N = 1,000 is about 4.5% (spec section 6).")
 
 
-def _show_v2(result: v.V2Result, seconds: float) -> None:
+def _show_v2(result: v.V2Result, seconds: float, user_reference=None) -> None:
     a = result.agreement
     (m_within, m_worst, m_skip, m_used), (s_within, s_worst, s_skip, s_used) = (
         a.mean_summary, a.sd_summary)
     _banner(result.passed, f"means within |z| < 2 at {m_within:.1%} of points, SDs at "
                            f"{s_within:.1%} (reference: {result.source}, {seconds:.0f} s).")
-    st.plotly_chart(v2_plot(result), key="val_v2_plot", width="stretch")
-    st.caption("Solid lines and shaded bands: ours (mean ± 1 SD). Dashed lines and "
-               "dotted edges: Tellurium.")
+    st.plotly_chart(v2_plot(result, user_reference), key="val_v2_plot", width="stretch")
+    note = ("Solid lines and shaded bands: the simulator (mean ± 1 SD). Dashed lines "
+            "and dotted edges: the built-in Tellurium reference.")
+    if user_reference is not None:
+        note += (" Dash-dot lines and long-dash edges: your uploaded Tellurium "
+                 "reference (not used in the pass/fail result). If it was made with "
+                 "the same Tellurium version and seed as the built-in one, its lines "
+                 "lie exactly on the dashed ones.")
+    st.caption(note)
     st.plotly_chart(z_plot(result), key="val_v2_z", width="stretch")
     st.caption("z-scores at every time point after 0. Dashed lines: ±2; solid: ±4.")
     st.dataframe(pd.DataFrame({

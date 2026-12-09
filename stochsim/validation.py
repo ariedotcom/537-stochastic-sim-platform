@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import math
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
@@ -270,6 +271,20 @@ V2_SEED = 2027                # our ensemble
 V2_TELLURIUM_SEED = 2028      # the Tellurium ensemble (set once, before all runs)
 
 
+# The Tellurium reference built into the app (team request): made once with
+# validation/tellurium_reference.py, which needs only Tellurium, so V2 runs
+# anywhere, including the public app where Tellurium is not installed.
+BUILTIN_REFERENCE = Path(__file__).resolve().parent.parent / "validation" / "tellurium_reference.csv"
+BUILTIN_REFERENCE_MADE_WITH = ("Tellurium 2.2.13.1 (libRoadRunner 2.11.0), Python 3, "
+                               "Linux, December 2026")
+
+
+def builtin_reference():
+    """(grid, mean, sd) of the built-in Tellurium reference."""
+    return read_reference_csv(BUILTIN_REFERENCE.read_text(),
+                              compile_model(check_model(V2_MODEL)).species)
+
+
 def tellurium_available() -> bool:
     try:
         import tellurium  # noqa: F401
@@ -334,7 +349,7 @@ class V2Result:
     ref_mean: np.ndarray
     ref_sd: np.ndarray
     agreement: Agreement
-    source: str                 # "Tellurium, run here" or "uploaded CSV"
+    source: str                 # "built-in Tellurium reference" or "given reference"
 
     @property
     def passed(self) -> bool:
@@ -344,19 +359,18 @@ class V2Result:
 def run_v2(reference=None, progress=None) -> V2Result:
     """V2: our ensemble against a Tellurium reference (spec section 6).
 
-    reference is (grid, mean, sd) from an uploaded CSV; if None, Tellurium
-    must be installed and is called directly.
+    reference is (grid, mean, sd); None means the built-in reference
+    (BUILTIN_REFERENCE). The tests also pass a reference made by Tellurium
+    on the spot, or a deliberately wrong one.
     """
-    from stochsim.export_antimony import to_antimony
-
     checked = check_model(V2_MODEL)
     model = compile_model(checked)
     ours = run_ensemble(model, V2_RUNS, V2_T_END, V2_DT, V2_SEED, progress)
     if reference is None:
-        reference = tellurium_reference(to_antimony(checked), model.species)
-        source = "Tellurium, run here"
+        reference = builtin_reference()
+        source = "built-in Tellurium reference"
     else:
-        source = "uploaded CSV"
+        source = "given reference"
     grid, ref_mean, ref_sd = reference
     result = agreement(model.species, ours.grid, ours.mean, ours.sd, V2_RUNS,
                        ref_mean, ref_sd, V2_RUNS)

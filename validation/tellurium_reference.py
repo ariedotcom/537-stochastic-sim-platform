@@ -8,14 +8,16 @@ What it does (spec section 6, V2): loads the V2 model into Tellurium with
 te.loada, sets the Gillespie seed once, runs r.reset(); r.gillespie(0, 50, 101)
 500 times, and writes the means and standard deviations at times 0, 0.5, ...,
 50 to tellurium_reference.csv, in the same format as the platform's ensemble
-CSV. Upload that file in the app: Validation tab, V2.
+CSV. The app already includes a copy of this file, made this way, and V2 is
+judged against it; uploading your own (Validation tab, V2) is optional and
+only adds your lines to the plot.
 
 How to run it (in a Terminal, in the folder where this file is):
 
     pip install tellurium
     python tellurium_reference.py
 
-It takes about half a minute and writes tellurium_reference.csv in the same
+It takes under a minute and writes tellurium_reference.csv in the same
 folder. The same settings give the same file every time on the same computer
 and Tellurium version.
 """
@@ -118,7 +120,8 @@ def main():
     out = Path(OUTPUT)
     out.write_text(to_csv(times, means, sds))
     print(f"Wrote {out.resolve()}")
-    print("Upload this file in the app: Validation tab, V2.")
+    print("Optional: upload it in the app (Validation tab, V2) to plot it next to "
+          "the built-in reference.")
 
 
 if __name__ == "__main__":

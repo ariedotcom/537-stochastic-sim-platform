@@ -11,8 +11,8 @@ name, look for the closest match, or see Streamlit's own deployment guide
 - `app.py` at the top level: the file Streamlit runs.
 - `requirements.txt`: the libraries the app needs (Streamlit, pandas, NumPy,
   Plotly, python-libsbml, and pytest). Tellurium is deliberately **not** in
-  it: it is for validation only, and V2 on the public app works by uploading
-  the reference CSV (see `docs/acceptance/M11.md`).
+  it: it is for validation only, and V2 uses the Tellurium reference CSV
+  built into the app (`validation/tellurium_reference.csv`).
 - `.streamlit/config.toml`: app settings (developer menu hidden). Make sure
   this hidden folder was committed: on GitHub, the repository's file list
   should show `.streamlit`.
@@ -44,10 +44,9 @@ name, look for the closest match, or see Streamlit's own deployment guide
 - [ ] Single run and Ensemble run and download their CSVs.
 - [ ] Export tab shows "0 errors" for the SBML (this confirms python-libsbml
   installed).
-- [ ] Validation tab: V1, V3, V4 and V5 run. V2 asks for the reference CSV
-  (Tellurium is not installed on the public app). Its "Download
-  tellurium_reference.py" button gives a standalone script; run it on a
-  computer with Tellurium and upload the CSV it writes to run V2.
+- [ ] Validation tab: V1 to V5 run. V2 uses the built-in Tellurium
+  reference, so it runs although Tellurium is not installed on the public
+  app; uploading your own reference CSV is optional.
 - [ ] Record the public link in the README and the final report.
 
 ## If something goes wrong

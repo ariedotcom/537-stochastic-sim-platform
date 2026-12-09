@@ -91,6 +91,8 @@ checks/
 validation/
     tellurium_reference.py M11  standalone script (needs only Tellurium): writes
                                  the reference CSV for V2; downloadable in the app
+    tellurium_reference.csv     V2's reference, made by that script and built
+                                 into the app (team request after M16)
 docs/
     specification_v3.md
     DEPLOY.md              M16  how to deploy on Streamlit Community Cloud

@@ -63,10 +63,33 @@ def test_tellurium_gridded_gillespie_returns_step_values():
     assert stats.chisquare(np.bincount(interval, minlength=101), 2000 * p).pvalue > 0.001
 
 
-@needs_tellurium
-def test_v2_passes():
+def test_v2_passes_against_the_built_in_reference():
+    # Team request: the Tellurium reference is built into the app, so V2
+    # runs without Tellurium installed.
     result = v.run_v2()
-    assert result.source == "Tellurium, run here" and result.passed
+    assert result.source == "built-in Tellurium reference" and result.passed
+
+
+@needs_tellurium
+def test_built_in_reference_is_what_tellurium_gives():
+    # Remake the reference with Tellurium on the spot: with the version that
+    # made the built-in file, the values are the same.
+    import tellurium as te
+    if te.__version__ not in v.BUILTIN_REFERENCE_MADE_WITH:
+        pytest.skip(f"Tellurium {te.__version__} here; the built-in reference was "
+                    f"made with {v.BUILTIN_REFERENCE_MADE_WITH}")
+    checked = check_model(v.V2_MODEL)
+    grid, mean, sd = v.tellurium_reference(to_antimony(checked), checked.species)
+    b_grid, b_mean, b_sd = v.builtin_reference()
+    assert np.allclose(grid, b_grid) and np.allclose(mean, b_mean, rtol=1e-12)
+    assert np.allclose(sd, b_sd, rtol=1e-12)
+
+
+@needs_tellurium
+def test_v2_also_passes_against_tellurium_run_here():
+    checked = check_model(v.V2_MODEL)
+    reference = v.tellurium_reference(to_antimony(checked), checked.species)
+    assert v.run_v2(reference).passed
 
 
 # ---- Event triggers at t = 0 (recorded in spec section 6.1) ------------------------------
@@ -142,7 +165,7 @@ def test_v2_accepts_an_uploaded_reference_and_detects_a_wrong_one():
     csv = ensemble_to_csv(other)
     reference = v.read_reference_csv(csv, model.species)
     result = v.run_v2(reference)
-    assert result.source == "uploaded CSV"
+    assert result.source == "given reference"
     assert result.agreement.mean_summary[0] > 0.85          # close agreement
     wrong = (reference[0], reference[1] * 1.2, reference[2])   # means 20% too high
     assert not v.run_v2(wrong).agreement.mean_ok
@@ -165,19 +188,44 @@ def test_export_tab_shows_antimony_and_offers_download():
     assert any("J3: 2 A -> D; k3*A*(A-1)/2" in c.value for c in app.code)
 
 
-def test_validation_tab_without_tellurium_asks_for_upload(monkeypatch):
+def test_validation_tab_v2_runs_without_tellurium(monkeypatch):
     monkeypatch.setattr(v, "tellurium_available", lambda: False)
-    app = AppTest.from_file("../app.py", default_timeout=60).run()
-    assert app.button(key="val_v2").disabled                 # needs the CSV first
-    assert any("reference file" in c.value for c in app.caption)
-
-
-@needs_tellurium
-def test_validation_tab_v2_runs_with_tellurium():
     app = AppTest.from_file("../app.py", default_timeout=120).run()
+    assert not app.button(key="val_v2").disabled             # no upload needed
+    assert any("built into the app" in c.value for c in app.caption)
     app.button(key="val_v2").click().run()
     assert not app.exception
-    assert any(s.value.startswith("**PASS**") for s in app.success)
+    assert any(s.value.startswith("**PASS**") and "built-in Tellurium reference" in s.value
+               for s in app.success)
+
+
+def test_validation_tab_offers_the_built_in_reference_csv():
+    app = AppTest.from_file("../app.py", default_timeout=60).run()
+    button = app.download_button(key="val_v2_reference")
+    assert "built-in reference" in button.label
+    assert v.BUILTIN_REFERENCE.read_text().startswith("time,A_mean,A_sd,")
+
+
+def test_upload_is_optional_and_not_part_of_the_test():
+    app = AppTest.from_file("../app.py", default_timeout=60).run()
+    [upload] = [u for u in app.get("file_uploader") if u.proto.label.startswith("Optional")]
+    assert "not used in V2's pass/fail calculation" in upload.proto.help
+    assert any("Optional, and not part of the test." in c.value for c in app.caption)
+
+
+def test_user_reference_is_a_third_set_of_lines_labelled_tellurium_user():
+    # An uploaded reference (here, a deliberately wrong one) is only plotted:
+    # the result, judged on the built-in reference, is unchanged.
+    from stochsim.plots import v2_plot
+    result = v.run_v2()
+    grid, mean, sd = v.builtin_reference()
+    figure = v2_plot(result, (grid, mean * 1.2, sd))
+    names = [t.name for t in figure.data if t.showlegend is not False]
+    assert names[:3] == ["A (simulator)", "A (Tellurium)", "A (Tellurium, user)"]
+    user_a = [t for t in figure.data if t.name == "A (Tellurium, user)"][0]
+    assert np.allclose(user_a.y, mean[:, 0] * 1.2) and user_a.line.dash == "dashdot"
+    assert result.passed
+    assert not any("ours" in (t.name or "") for t in v2_plot(result).data)
 
 
 
@@ -250,4 +298,8 @@ def test_validation_tab_offers_the_script(monkeypatch):
     assert not app.exception
     # copyable view (st.code drops the final newline)
     assert any(c.value == SCRIPT.read_text().rstrip("\n") for c in app.code)
-    assert any(e.label.startswith("Show the script") for e in app.expander)
+    assert any(e.label == "Show the script that made the reference" for e in app.expander)
+    # The download sits in the expander, by the code box's copy button.
+    [script_box] = [e for e in app.expander
+                    if e.label == "Show the script that made the reference"]
+    assert [b.key for b in script_box.get("download_button")] == ["val_v2_script"]

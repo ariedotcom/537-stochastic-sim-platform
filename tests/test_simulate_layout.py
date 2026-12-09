@@ -30,8 +30,10 @@ def outer_columns(app):
     total = sum(MODEL_AND_RUNS)
     found = [c for c in app.columns
              if any(abs(c.weight - w / total) < 1e-6 for w in MODEL_AND_RUNS)]
-    assert len(found) == 2
-    return found
+    # The Simulate tab is drawn first; other tabs may have rows of the same
+    # proportions (e.g. V2's download row).
+    assert round(found[0].weight, 2) == 0.25 and round(found[1].weight, 2) == 0.75
+    return found[:2]
 
 
 def new_app():

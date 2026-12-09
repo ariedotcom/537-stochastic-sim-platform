@@ -33,6 +33,7 @@ def _banner(passed: bool, text: str) -> None:
 def render() -> None:
     state = st.session_state
     locked = busy.is_busy()
+    st.html(_STICKY_MODEL)
     st.subheader("Validation")
     st.caption("Each test checks the simulator against known results (spec "
                "section 6). Tests use their own fixed models and seeds, so they "
@@ -49,15 +50,15 @@ def render() -> None:
         "Poisson distribution with mean 100, whose variance equals its mean. "
         f"**Pass:** |variance/mean − 1| < {v.V1_RATIO_LIMIT:.3f} and "
         f"|mean − 100| < {v.V1_MEAN_LIMIT}.")
-    _show_model("V1", v.V1_MODEL, "the V1 model from spec section 6")
     if st.button("Run V1", key="val_v1", type="primary", disabled=locked,
                  help="About a minute: 1,000 runs to t = 200."):
         state.val_v1_result = None
         busy.request("v1", "V1")
     busy.slot("v1", _run_v1)
     busy.stopped_note("v1", "V1 was stopped before it finished. Press Run V1 to start again.")
-    if state.get("val_v1_result"):
-        _show_v1(*state.val_v1_result)
+    _layout("V1", state.get("val_v1_result"),
+            lambda: _show_model("V1", v.V1_MODEL, "the V1 model from spec section 6"),
+            _v1_banner, _v1_figures, _v1_tables)
 
     st.divider()
 
@@ -71,21 +72,23 @@ def render() -> None:
         f"for the SDs, at least {v.AGREEMENT_WITHIN:.0%} of points have |z| < 2 and none "
         f"has |z| > {v.AGREEMENT_Z_LIMIT:g}. These marks were calibrated by simulation "
         "so that two agreeing simulators pass about 99% of the time (team decision, M11).")
-    _show_model("V2", v.V2_MODEL, "the V2 model from spec section 6, which is the "
-                "spec's example model")
-    st.caption("V2 is judged against a Tellurium reference built into the app "
-               f"(made with {v.BUILTIN_REFERENCE_MADE_WITH} by the script below), so "
-               "Tellurium does not need to be installed.")
-    _reference_downloads(locked)
-    user_reference = _user_reference_upload(locked)
+    # Run comes first: nothing below it is needed to run V2 (team request).
     if st.button("Run V2", key="val_v2", type="primary", disabled=locked,
                  help="About 10 seconds."):
         state.val_v2_result = None
         busy.request("v2", "V2", reference=None)     # the built-in reference
     busy.slot("v2", _run_v2)
     busy.stopped_note("v2", "V2 was stopped before it finished. Press Run V2 to start again.")
-    if state.get("val_v2_result"):
-        _show_v2(*state.val_v2_result, user_reference=user_reference)
+    st.caption("V2 is judged against a Tellurium reference built into the app "
+               f"(made with {v.BUILTIN_REFERENCE_MADE_WITH} by the script below), so "
+               "Tellurium does not need to be installed. The reference and its script "
+               "are here for checking; nothing needs to be downloaded to run V2.")
+    _reference_downloads(locked)
+    user_reference = _user_reference_upload(locked)
+    _layout("V2", state.get("val_v2_result"),
+            lambda: _show_model("V2", v.V2_MODEL, "the V2 model from spec section 6, "
+                                "which is the spec's example model"),
+            _v2_banner, lambda r, sec: _v2_figures(r, sec, user_reference), _v2_tables)
 
     st.divider()
 
@@ -98,16 +101,16 @@ def render() -> None:
         f"Δt = {v.V3_ENSEMBLE_DT:g}), each time from scratch. **Pass:** both "
         "seed-42 CSVs are byte-identical to each other, and seed 43 gives a "
         "different CSV, for the single run and for the ensemble.")
-    _show_model("V3", EXAMPLE_MODEL, "the spec's example model (the same text the "
-                "model text box starts with)")
     if st.button("Run V3", key="val_v3", type="primary", disabled=locked,
                  help="A few seconds."):
         state.val_v3_result = None
         busy.request("v3", "V3")
     busy.slot("v3", _run_v3)
     busy.stopped_note("v3", "V3 was stopped before it finished. Press Run V3 to start again.")
-    if state.get("val_v3_result"):
-        _show_v3(*state.val_v3_result)
+    _layout("V3", state.get("val_v3_result"),
+            lambda: _show_model("V3", EXAMPLE_MODEL, "the spec's example model (the "
+                                "same text the model text box starts with)"),
+            _v3_banner, _v3_figures, _v3_tables)
 
     st.divider()
 
@@ -121,18 +124,14 @@ def render() -> None:
         "differ. **Pass:** the agreement criterion (as in V2): for the means and "
         f"for the SDs, at least {v.AGREEMENT_WITHIN:.0%} of points have |z| < 2 and "
         f"none has |z| > {v.AGREEMENT_Z_LIMIT:g}.")
-    st.markdown("**Model used by V4** (the V1 model plus 49 events: "
-                "`at time > 1: k1 = k1` … `at time > 49: k1 = k1`):")
-    with st.expander("Show the full V4 model text"):
-        st.code(v.V4_MODEL.strip(), language=None)
     if st.button("Run V4", key="val_v4", type="primary", disabled=locked,
                  help="About half a minute: 2 × 1,000 runs."):
         state.val_v4_result = None
         busy.request("v4", "V4")
     busy.slot("v4", _run_v4)
     busy.stopped_note("v4", "V4 was stopped before it finished. Press Run V4 to start again.")
-    if state.get("val_v4_result"):
-        _show_v4(*state.val_v4_result)
+    _layout("V4", state.get("val_v4_result"), _v4_model,
+            _v4_banner, _v4_figures, _v4_tables)
 
     st.divider()
 
@@ -145,15 +144,48 @@ def render() -> None:
         "100(1 − e^(−0.1(t − 20))) after it; any systematic gap is a bug. **Pass:** "
         "every run has A = 0 at t = 20, and the mean lies within 2 SE of the ODE at "
         f"≥ {v.V5_WITHIN:.0%} of points (spec section 6).")
-    _show_model("V5", v.V5_MODEL, "the V1 model plus one event")
     if st.button("Run V5", key="val_v5", type="primary", disabled=locked,
                  help="About 15 seconds: 1,000 runs."):
         state.val_v5_result = None
         busy.request("v5", "V5")
     busy.slot("v5", _run_v5)
     busy.stopped_note("v5", "V5 was stopped before it finished. Press Run V5 to start again.")
-    if state.get("val_v5_result"):
-        _show_v5(*state.val_v5_result)
+    _layout("V5", state.get("val_v5_result"),
+            lambda: _show_model("V5", v.V5_MODEL, "the V1 model plus one event"),
+            _v5_banner, _v5_figures, _v5_tables)
+
+
+# ---- Layout of a test's results (team request, after M16) ------------------------
+# As on the Simulate tab, the model and the figures are side by side, so both
+# can be seen at once: PASS/FAIL banner on top, then [model | figures], then
+# the tables.
+
+MODEL_AND_FIGURES = [1, 2]
+
+# The model column stays in view while the page scrolls past the figures
+# beside it (most tests have two figures, taller than the window together).
+_STICKY_MODEL = """<style>
+[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [class*="st-key-val_model_"])
+  > [data-testid="stColumn"]:first-child {
+    position: sticky; top: 0.5rem; align-self: flex-start; }
+</style>"""
+
+
+def _layout(test, saved, model, banner, figures, tables) -> None:
+    """saved is (result, seconds) or None; the other arguments draw parts."""
+    if saved:
+        banner(*saved)
+    left, right = st.columns(MODEL_AND_FIGURES, gap="medium")
+    with left.container(key=f"val_model_{test}"):
+        model()
+    with right:
+        if saved:
+            figures(*saved)
+        else:
+            st.caption(f"Press **Run {test}** above: its figures appear here, next "
+                       "to the model.")
+    if saved:
+        tables(*saved)
 
 
 # ---- The tests themselves, run with the page locked (ui/busy.py, M16) ------------
@@ -204,16 +236,30 @@ def _progress(bar, label):
     return update
 
 
-def _show_v4(result: v.V4Result, seconds: float) -> None:
+def _v4_model() -> None:
+    st.markdown("**Model used by V4** (the V1 model plus 49 events: "
+                "`at time > 1: k1 = k1` … `at time > 49: k1 = k1`):")
+    with st.expander("Show the full V4 model text"):
+        st.code(v.V4_MODEL.strip(), language=None)
+
+
+def _v4_banner(result: v.V4Result, seconds: float) -> None:
     a = result.agreement
-    (m_within, m_worst, _, _), (s_within, s_worst, _, _) = a.mean_summary, a.sd_summary
-    _banner(result.passed, f"means within |z| < 2 at {m_within:.1%} of points, SDs at "
-                           f"{s_within:.1%} ({seconds:.0f} s).")
+    _banner(result.passed, f"means within |z| < 2 at {a.mean_summary[0]:.1%} of points, "
+                           f"SDs at {a.sd_summary[0]:.1%} ({seconds:.0f} s).")
+
+
+def _v4_figures(result: v.V4Result, seconds: float) -> None:
     st.plotly_chart(v4_plot(result), key="val_v4_plot", width="stretch")
     st.caption("Solid line and shaded band: with the 49 events. Dashed line and "
                "dotted edges: without events. They should lie on top of each other.")
     st.plotly_chart(z_plot(result), key="val_v4_z", width="stretch")
     st.caption("z-scores at every time point after 0. Dashed lines: ±2; solid: ±4.")
+
+
+def _v4_tables(result: v.V4Result, seconds: float) -> None:
+    a = result.agreement
+    (m_within, m_worst, _, _), (s_within, s_worst, _, _) = a.mean_summary, a.sd_summary
     st.dataframe(pd.DataFrame({
         "Compared": ["means", "SDs"],
         "Points with |z| < 2": [f"{m_within:.1%}", f"{s_within:.1%}"],
@@ -225,17 +271,23 @@ def _show_v4(result: v.V4Result, seconds: float) -> None:
                f"{result.event_rows} event rows (one at each of t = 1, …, 49).")
 
 
-def _show_v5(result: v.V5Result, seconds: float) -> None:
-    skipped = int(np.isnan(result.z).sum())
-    used = int((~np.isnan(result.z)).sum())
+def _v5_banner(result: v.V5Result, seconds: float) -> None:
     _banner(result.passed, f"{result.runs_zero_at_20:,} of {result.n_runs:,} runs have "
                            f"A = 0 at t = 20, and the mean is within 2 SE of the ODE at "
                            f"{result.within:.1%} of points ({seconds:.0f} s).")
+
+
+def _v5_figures(result: v.V5Result, seconds: float) -> None:
     st.plotly_chart(v5_plot(result), key="val_v5_plot", width="stretch")
     st.caption("Dark band: mean ± 2 SE (where the mean must lie, compared with the "
                "dashed exact ODE curve). Light band: the spread of single runs "
                "(± 1 SD), for orientation.")
     st.plotly_chart(v5_z_plot(result), key="val_v5_z", width="stretch")
+
+
+def _v5_tables(result: v.V5Result, seconds: float) -> None:
+    skipped = int(np.isnan(result.z).sum())
+    used = int((~np.isnan(result.z)).sum())
     st.dataframe(pd.DataFrame({
         "Check": ["every run has A = 0 at t = 20",
                   "mean within 2 SE of the ODE"],
@@ -318,11 +370,17 @@ def _show_model(test: str, text: str, description: str) -> None:
     st.code(text.strip(), language=None)
 
 
-def _show_v1(result: v.V1Result, seconds: float) -> None:
+def _v1_banner(result: v.V1Result, seconds: float) -> None:
     _banner(result.passed,
             f"variance/mean = {result.ratio:.4f} and mean = {result.mean:.3f} "
             f"({len(result.final_a):,} runs, seed {result.seed}, {seconds:.0f} s).")
+
+
+def _v1_figures(result: v.V1Result, seconds: float) -> None:
     st.plotly_chart(v1_histogram(result), key="val_v1_plot", width="stretch")
+
+
+def _v1_tables(result: v.V1Result, seconds: float) -> None:
     st.dataframe(pd.DataFrame({
         "Statistic": ["mean of final A", "variance of final A", "variance / mean"],
         "Value": [f"{result.mean:.3f}", f"{result.variance:.3f}", f"{result.ratio:.4f}"],
@@ -336,12 +394,14 @@ def _show_v1(result: v.V1Result, seconds: float) -> None:
                "standard error at N = 1,000 is about 4.5% (spec section 6).")
 
 
-def _show_v2(result: v.V2Result, seconds: float, user_reference=None) -> None:
+def _v2_banner(result: v.V2Result, seconds: float) -> None:
     a = result.agreement
-    (m_within, m_worst, m_skip, m_used), (s_within, s_worst, s_skip, s_used) = (
-        a.mean_summary, a.sd_summary)
-    _banner(result.passed, f"means within |z| < 2 at {m_within:.1%} of points, SDs at "
-                           f"{s_within:.1%} (reference: {result.source}, {seconds:.0f} s).")
+    _banner(result.passed, f"means within |z| < 2 at {a.mean_summary[0]:.1%} of points, "
+                           f"SDs at {a.sd_summary[0]:.1%} (reference: {result.source}, "
+                           f"{seconds:.0f} s).")
+
+
+def _v2_figures(result: v.V2Result, seconds: float, user_reference=None) -> None:
     st.plotly_chart(v2_plot(result, user_reference), key="val_v2_plot", width="stretch")
     note = ("Solid lines and shaded bands: the simulator (mean ± 1 SD). Dashed lines "
             "and dotted edges: the built-in Tellurium reference.")
@@ -353,6 +413,12 @@ def _show_v2(result: v.V2Result, seconds: float, user_reference=None) -> None:
     st.caption(note)
     st.plotly_chart(z_plot(result), key="val_v2_z", width="stretch")
     st.caption("z-scores at every time point after 0. Dashed lines: ±2; solid: ±4.")
+
+
+def _v2_tables(result: v.V2Result, seconds: float) -> None:
+    a = result.agreement
+    (m_within, m_worst, m_skip, m_used), (s_within, s_worst, s_skip, s_used) = (
+        a.mean_summary, a.sd_summary)
     st.dataframe(pd.DataFrame({
         "Compared": ["means", "SDs"],
         "Points with |z| < 2": [f"{m_within:.1%}", f"{s_within:.1%}"],
@@ -367,9 +433,12 @@ def _show_v2(result: v.V2Result, seconds: float, user_reference=None) -> None:
                "zero denominators).")
 
 
-def _show_v3(result: v.V3Result, seconds: float) -> None:
+def _v3_banner(result: v.V3Result, seconds: float) -> None:
     _banner(result.passed, f"seed 42 reproduces its CSVs byte for byte, and seed 43 "
                            f"gives different ones ({seconds:.1f} s).")
+
+
+def _v3_figures(result: v.V3Result, seconds: float) -> None:
     st.markdown("**Single runs**")
     st.plotly_chart(v3_plot(result), key="val_v3_plot", width="stretch")
     st.caption("Species A in the three single runs. The two seed-42 runs lie exactly "
@@ -383,6 +452,9 @@ def _show_v3(result: v.V3Result, seconds: float) -> None:
                "on top of each other (the hatching sits precisely over the blue); "
                "seed 43's differ, though less than the single runs do, because "
                "averaging over runs smooths out chance.")
+
+
+def _v3_tables(result: v.V3Result, seconds: float) -> None:
     rows = []
     for kind, checks in (("Single run", result.single), ("Ensemble", result.ensemble)):
         for n, check in enumerate(checks):

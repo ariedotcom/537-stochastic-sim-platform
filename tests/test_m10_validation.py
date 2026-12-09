@@ -179,3 +179,39 @@ def test_tab_v3_shows_both_figures():
 def test_v3_ensemble_legend_lists_means_then_bands(v3):
     named = sorted((t for t in v3_ensemble_plot(v3).data if t.name), key=lambda t: t.legendrank)
     assert [t.name.split(": ")[1] for t in named] == ["mean"] * 3 + ["± 1 SD"] * 3
+
+
+# ---- Layout (team request, after M16): model and figures side by side ----------------
+
+def test_v3_model_left_figures_right_banner_above_tables_below():
+    from pathlib import Path
+    from ui.validation_tab import MODEL_AND_FIGURES
+    app = AppTest.from_file("../app.py", default_timeout=120).run()
+    app.button(key="val_v3").click().run()
+    assert not app.exception
+    share = MODEL_AND_FIGURES[0] / sum(MODEL_AND_FIGURES)
+    pairs = [c for c in app.columns
+             if abs(c.weight - share) < 1e-6 or abs(c.weight - (1 - share)) < 1e-6]
+    # one [model | figures] row per test, V1 to V5: the last ten such columns
+    # (the Simulate tab, drawn first, has rows of the same proportions)
+    pairs = pairs[-10:]
+    assert all(any("Model used by" in m.value for m in left.markdown)
+               for left in pairs[0::2])
+    v3_left, v3_right = pairs[4], pairs[5]
+    assert any("J1: A + B -> C; k1" in c.value for c in v3_left.code)
+    assert len(v3_right.get("plotly_chart")) == 2              # single runs, ensembles
+    assert not v3_left.get("plotly_chart") and not v3_right.code
+    # the PASS banner and the tables are outside the two columns
+    assert not v3_left.success and not v3_right.success
+    assert any(s.value.startswith("**PASS**") and "seed 42" in s.value for s in app.success)
+    assert not v3_left.dataframe and not v3_right.dataframe
+    # before a run, the figure column says where the figures will appear
+    assert any("Press **Run V1** above" in c.value for c in pairs[1].caption)
+
+
+def test_v2_run_button_comes_before_the_reference_downloads():
+    from pathlib import Path
+    source = (Path(__file__).resolve().parent.parent / "ui" / "validation_tab.py").read_text()
+    v2 = source[source.index("# ---- V2"):source.index("# ---- V3")]
+    assert v2.index('key="val_v2"') < v2.index("_reference_downloads(locked)")
+    assert v2.index('key="val_v2"') < v2.index("_user_reference_upload(locked)")

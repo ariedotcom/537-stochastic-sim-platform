@@ -212,8 +212,9 @@ def test_run_panels_have_controls_left_and_plot_right():
     share = CONTROLS_AND_PLOT[0] / sum(CONTROLS_AND_PLOT)
     inner = [c for c in app.columns if abs(c.weight - share) < 1e-6
              or abs(c.weight - (1 - share)) < 1e-6]
-    assert len(inner) == 4      # [controls | plot] in each run panel
-    single_controls, single_plot, ens_controls, ens_plot = inner
+    # [controls | plot] in each run panel: the first four such columns (the
+    # Validation tab, drawn later, has [model | figures] rows of the same shape)
+    single_controls, single_plot, ens_controls, ens_plot = inner[:4]
     assert [b.key for b in single_controls.button] == ["single_run"]
     assert [b.key for b in ens_controls.button] == ["ens_run"]
     assert [b.key for b in single_controls.get("download_button")] == ["single_csv"]

@@ -4,7 +4,7 @@ A standalone script: it needs only Tellurium (which installs NumPy), not the
 rest of the platform's code, so it can be downloaded from the app's
 Validation tab and run anywhere.
 
-What it does (spec section 6, V2): loads the V2 model into Tellurium with
+What it does: loads the V2 model into Tellurium with
 te.loada, sets the Gillespie seed once, runs r.reset(); r.gillespie(0, 50, 101)
 500 times, and writes the means and standard deviations at times 0, 0.5, ...,
 50 to tellurium_reference.csv, in the same format as the platform's ensemble
@@ -33,7 +33,7 @@ SEED = 2028                  # the Tellurium ensemble's seed (set once, before a
 SPECIES = ["A", "B", "C", "D", "X"]
 OUTPUT = "tellurium_reference.csv"
 
-# The V2 model (the spec's example model) as the platform's Antimony export
+# The V2 model (the example model) as the platform's Antimony export
 # writes it. Each rate law is the platform's mass-action propensity, so
 # Tellurium simulates exactly the same model.
 ANTIMONY = """\

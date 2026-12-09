@@ -35,8 +35,7 @@ def render() -> None:
             st.warning("This model has events. An exported model does not behave "
                        "exactly like this platform for some events: events can fire "
                        "more than once in other tools, and an event whose condition "
-                       "is already true at time 0 does not fire at time 0 there. "
-                       "See spec section 6.1.")
+                       "is already true at time 0 does not fire at time 0 there.")
         st.code(antimony, language=None)
         st.download_button("Download Antimony (.ant)", data=antimony, disabled=busy.is_busy(),
                            file_name="model.ant", mime="text/plain", key="export_ant",
@@ -73,7 +72,7 @@ def _show_sbml_report(report) -> None:
             st.markdown(f"- {problem}")
     if n_warn:
         note = (" All of them are about units, which this platform does not use "
-                "(molecule counts and the model's own time units; spec section 1), "
+                "(molecule counts and the model's own time units), "
                 "so they can be ignored." if report.warnings_all_about_units else "")
         with st.expander(f"Warnings ({n_warn}).{note}"):
             for warning in report.warnings:

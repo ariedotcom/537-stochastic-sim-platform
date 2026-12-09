@@ -352,8 +352,7 @@ def _render_text() -> None:
         state.model_text = state.model_source
 
     with st.expander("Help / more details"):
-        st.caption("When the page loads, this box holds an example model (from spec "
-                   "section 1) so you can try the app straight away. Replace it with "
+        st.caption("When the page loads, this box holds an example model so you can try the app straight away. Replace it with "
                    "your own model, typed here, generated in GUI mode, or "
                    "loaded from a file. Uploaded or entered models must follow the same "
                    "syntax as the example model. Lines starting with # are comments; "
@@ -373,7 +372,7 @@ def _render_text() -> None:
             "Load a model file (.txt)", type=["txt"], key="model_file",
             disabled=locked,
             help="Replaces the text with the file's contents. The file must "
-                 "follow the same syntax as the example model (spec section 2).")
+                 "follow the same syntax as the example model.")
     if upload is not None and state.get("model_file_loaded") != upload.file_id:
         # Load each uploaded file once, so later edits to the text are kept.
         state.model_file_loaded = upload.file_id
@@ -400,8 +399,7 @@ def _render_text() -> None:
         st.text_area(
             "Model text", key="model_text", height="stretch",
             label_visibility="collapsed", disabled=locked,
-            help="Model language of spec section 2. Editing this text does not "
-                 "change the GUI tables.")
+            help="Editing this text does not change the GUI tables.")
     state.model_source = state.model_text
 
     if check_pressed:

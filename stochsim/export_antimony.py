@@ -82,7 +82,7 @@ def to_antimony(checked: CheckedModel) -> str:
     if checked.events:
         taken = set(checked.species) | set(checked.rate_constants) | {
             r.name for r in checked.reactions}
-        lines += ["", "// Events (see spec section 6.1 for known differences)"]
+        lines += ["", "// Events"]
         for name, event in zip(_event_names(len(checked.events), taken), checked.events):
             assignments = ", ".join(
                 f"{a.target} = {a.symbol if a.symbol is not None else _number(a.value)}"

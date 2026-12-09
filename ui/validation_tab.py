@@ -35,8 +35,8 @@ def render() -> None:
     locked = busy.is_busy()
     st.html(_STICKY_MODEL)
     st.subheader("Validation")
-    st.caption("Each test checks the simulator against known results (spec "
-               "section 6). Tests use their own fixed models and seeds, so they "
+    st.caption("Each test checks the simulator against known results. "
+               "Tests use their own fixed models and seeds, so they "
                "give the same result every time.")
     st.info("**These tests do not use the model in the Simulate tab.** Each test runs "
             "its own fixed model, shown with the test below. Editing the model text "
@@ -57,7 +57,7 @@ def render() -> None:
     busy.slot("v1", _run_v1)
     busy.stopped_note("v1", "V1 was stopped before it finished. Press Run V1 to start again.")
     _layout("V1", state.get("val_v1_result"),
-            lambda: _show_model("V1", v.V1_MODEL, "the V1 model from spec section 6"),
+            lambda: _show_model("V1", v.V1_MODEL, "the V1 model"),
             _v1_banner, _v1_figures, _v1_tables)
 
     st.divider()
@@ -84,8 +84,8 @@ def render() -> None:
                "Tellurium does not need to be installed. The reference and its script "
                "are below for checking; nothing needs to be downloaded to run V2.")
     _layout("V2", state.get("val_v2_result"),
-            lambda: _show_model("V2", v.V2_MODEL, "the V2 model from spec section 6, "
-                                "which is the spec's example model"),
+            lambda: _show_model("V2", v.V2_MODEL, "the V2 model, "
+                                "which is the example model"),
             _v2_banner, _v2_figures, _v2_tables)
     # The reference download and its script go below the model and figures
     # (team request): nothing here is needed to run V2.
@@ -96,7 +96,7 @@ def render() -> None:
     # ---- V3 ---------------------------------------------------------------
     st.markdown("### V3 · Seed test")
     st.markdown(
-        "The spec's example model is run with seed 42, again with seed 42, then "
+        "The example model is run with seed 42, again with seed 42, then "
         rf"with seed 43: once as a single run ($t_{{\text{{end}}}} = {v.V3_T_END:g}$) and "
         rf"once as an ensemble ({v.V3_ENSEMBLE_RUNS} runs, $t_{{\text{{end}}}} = "
         rf"{v.V3_ENSEMBLE_T_END:g}$, $\Delta t = {v.V3_ENSEMBLE_DT:g}$), each time from "
@@ -110,7 +110,7 @@ def render() -> None:
     busy.slot("v3", _run_v3)
     busy.stopped_note("v3", "V3 was stopped before it finished. Press Run V3 to start again.")
     _layout("V3", state.get("val_v3_result"),
-            lambda: _show_model("V3", EXAMPLE_MODEL, "the spec's example model (the "
+            lambda: _show_model("V3", EXAMPLE_MODEL, "the example model (the "
                                 "same text the model text box starts with)"),
             _v3_banner, _v3_figures, _v3_tables)
 
@@ -148,7 +148,7 @@ def render() -> None:
     st.markdown(
         "Any systematic gap between the simulated mean and this curve is a bug. "
         "**Pass:** every run has $A = 0$ at $t = 20$, and the mean lies within 2 SE "
-        rf"of the ODE at $\ge {v.V5_WITHIN * 100:.0f}\%$ of points (spec section 6).")
+        rf"of the ODE at $\ge {v.V5_WITHIN * 100:.0f}\%$ of points.")
     if st.button("Run V5", key="val_v5", type="primary", disabled=locked,
                  help="About 15 seconds: 1,000 runs."):
         state.val_v5_result = None
@@ -168,11 +168,17 @@ def render() -> None:
 MODEL_AND_FIGURES = [1, 2]
 
 # The model column stays in view while the page scrolls past the figures
-# beside it (most tests have two figures, taller than the window together).
+# beside it (most tests have two figures, taller than the window together);
+# and LaTeX at the text size (below).
 _STICKY_MODEL = """<style>
 [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [class*="st-key-val_model_"])
   > [data-testid="stColumn"]:first-child {
     position: sticky; top: 0.5rem; align-self: flex-start; }
+/* LaTeX (KaTeX) is drawn at 1.21 times the text size by default, which made
+   it stand out: inline maths at the text size, displayed equations (V5's
+   ODE solution) slightly larger. */
+.katex { font-size: 1em !important; }
+.katex-display > .katex { font-size: 1.1em !important; }
 </style>"""
 
 
@@ -302,7 +308,7 @@ def _v5_tables(result: v.V5Result, seconds: float) -> None:
         "Result": [_verdict(result.every_run_zero), _verdict(result.within >= v.V5_WITHIN)],
     }), hide_index=True)
     st.caption("Skipped points: $t = 0$ and $t = 20$, where the mean, the SD and the ODE "
-               "are all exactly 0 (spec section 6, zero denominators; the every-run "
+               "are all exactly 0 (zero denominators; the every-run "
                "check covers t = 20).")
 
 
@@ -366,7 +372,7 @@ def _v1_tables(result: v.V1Result, seconds: float) -> None:
         "Result": [_verdict(result.mean_ok), "", _verdict(result.ratio_ok)],
     }), hide_index=True)
     st.caption("A deviation of a few percent in variance/mean is expected: one "
-               "standard error at $N = 1{,}000$ is about 4.5% (spec section 6).")
+               "standard error at $N = 1{,}000$ is about 4.5%.")
 
 
 def _v2_banner(result: v.V2Result, seconds: float) -> None:
@@ -399,8 +405,8 @@ def _v2_tables(result: v.V2Result, seconds: float) -> None:
         "Result": [_verdict(a.mean_ok), _verdict(a.sd_ok)],
     }), hide_index=True)
     st.caption("Skipped points are those where both simulators give the same value "
-               "with zero spread, such as the boundary species X (spec section 6, "
-               "zero denominators).")
+               "with zero spread, such as the boundary species X (zero "
+               "denominators).")
 
 
 def _v3_banner(result: v.V3Result, seconds: float) -> None:

@@ -109,8 +109,8 @@ def test_tab_v4_and_v5_buttons_work(monkeypatch):
     app.button(key="val_v5").click().run()
     assert not app.exception
     banners = [b.value for b in app.success] + [b.value for b in app.error]
-    assert any("means within |z| < 2" in b for b in banners)          # V4
-    assert any("have A = 0 at t = 20" in b for b in banners)          # V5
+    assert any("means within $|z| < 2$" in b for b in banners)        # V4 (LaTeX)
+    assert any("have $A = 0$ at $t = 20$" in b for b in banners)      # V5 (LaTeX)
     assert any(v.V5_MODEL.strip() == c.value for c in app.code)       # V5's model shown
 
 

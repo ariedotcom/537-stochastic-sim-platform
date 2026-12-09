@@ -129,7 +129,7 @@ def test_tab_v1_button_shows_result(monkeypatch):
     result, seconds = app.session_state["val_v1_result"]
     assert len(result.final_a) == 50
     banners = [e.value for e in app.success] + [e.value for e in app.error]
-    assert any("variance/mean" in b for b in banners)
+    assert any(r"\text{variance}/\text{mean}" in b for b in banners)   # LaTeX
 
 
 def test_tab_shows_each_tests_own_model_and_says_model_tab_is_not_used():
@@ -234,3 +234,14 @@ def test_v2_run_button_first_and_reference_extras_below_the_figures():
     download_at = next(i for i, n in enumerate(flat)
                        if getattr(n, "key", None) == "val_v2_reference")
     assert banner_at < download_at
+
+
+def test_v5_ode_solution_is_a_displayed_piecewise_equation():
+    app = AppTest.from_file("../app.py", default_timeout=60).run()
+    [ode] = [l.value for l in app.latex if "cases" in l.value]
+    assert r"100\left(1 - e^{-0.1t}\right) & t < 20" in ode
+    assert r"100\left(1 - e^{-0.1(t - 20)}\right) & t \ge 20" in ode
+    # Inequalities and equations in the descriptions are LaTeX too.
+    text = " ".join(m.value for m in app.markdown)
+    assert "$|z| < 2$" in text and r"$\Delta t = 0.5$" in text and "$A = 0$ at $t = 20$" in text
+    assert "|z| < 2 " not in text.replace("$|z| < 2$", "")

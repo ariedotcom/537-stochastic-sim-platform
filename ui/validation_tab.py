@@ -35,8 +35,8 @@ def render() -> None:
     locked = busy.is_busy()
     st.html(_STICKY_MODEL)
     st.subheader("Validation")
-    st.caption("Each test checks the simulator against known results"
-               ". Tests use their own fixed models and seeds, so they "
+    st.caption("Each test checks the simulator against known results (spec "
+               "section 6). Tests use their own fixed models and seeds, so they "
                "give the same result every time.")
     st.info("**These tests do not use the model in the Simulate tab.** Each test runs "
             "its own fixed model, shown with the test below. Editing the model text "
@@ -46,10 +46,10 @@ def render() -> None:
     st.markdown("### V1 · Steady-state spread")
     st.markdown(
         f"The V1 model (births at rate 10, deaths at rate 0.1 per molecule) is run "
-        f"{v.V1_RUNS:,} times to t = {v.V1_T_END:g}. At steady state A follows a "
+        f"{v.V1_RUNS:,} times to $t = {v.V1_T_END:g}$. At steady state A follows a "
         "Poisson distribution with mean 100, whose variance equals its mean. "
-        f"**Pass:** |variance/mean − 1| < {v.V1_RATIO_LIMIT:.3f} and "
-        f"|mean − 100| < {v.V1_MEAN_LIMIT}.")
+        rf"**Pass:** $\left|\text{{variance}}/\text{{mean}} - 1\right| < {v.V1_RATIO_LIMIT:.3f}$ and "
+        rf"$\left|\text{{mean}} - 100\right| < {v.V1_MEAN_LIMIT}$.")
     if st.button("Run V1", key="val_v1", type="primary", disabled=locked,
                  help="About a minute: 1,000 runs to t = 200."):
         state.val_v1_result = None
@@ -66,11 +66,11 @@ def render() -> None:
     st.markdown("### V2 · Agreement with Tellurium")
     st.markdown(
         f"Our simulator and Tellurium each run the model {v.V2_RUNS} times to "
-        f"t = {v.V2_T_END:g} (Δt = {v.V2_DT:g}); Tellurium loads our Antimony export. "
+        rf"$t = {v.V2_T_END:g}$ ($\Delta t = {v.V2_DT:g}$); Tellurium loads our Antimony export. "
         "At every time point after 0, the means and the SDs are compared as z-scores "
         "(the difference divided by its sampling error). **Pass:** for the means and "
-        f"for the SDs, at least {v.AGREEMENT_WITHIN:.0%} of points have |z| < 2 and none "
-        f"has |z| > {v.AGREEMENT_Z_LIMIT:g}. These marks were calibrated by simulation "
+        f"for the SDs, at least {v.AGREEMENT_WITHIN:.0%} of points have $|z| < 2$ and none "
+        f"has $|z| > {v.AGREEMENT_Z_LIMIT:g}$. These marks were calibrated by simulation "
         "so that two agreeing simulators pass about 99% of the time (team decision, M11).")
     # Run comes first: nothing below it is needed to run V2 (team request).
     if st.button("Run V2", key="val_v2", type="primary", disabled=locked,
@@ -97,9 +97,10 @@ def render() -> None:
     st.markdown("### V3 · Seed test")
     st.markdown(
         "The spec's example model is run with seed 42, again with seed 42, then "
-        f"with seed 43: once as a single run (t_end = {v.V3_T_END:g}) and once as "
-        f"an ensemble ({v.V3_ENSEMBLE_RUNS} runs, t_end = {v.V3_ENSEMBLE_T_END:g}, "
-        f"Δt = {v.V3_ENSEMBLE_DT:g}), each time from scratch. **Pass:** both "
+        rf"with seed 43: once as a single run ($t_{{\text{{end}}}} = {v.V3_T_END:g}$) and "
+        rf"once as an ensemble ({v.V3_ENSEMBLE_RUNS} runs, $t_{{\text{{end}}}} = "
+        rf"{v.V3_ENSEMBLE_T_END:g}$, $\Delta t = {v.V3_ENSEMBLE_DT:g}$), each time from "
+        "scratch. **Pass:** both "
         "seed-42 CSVs are byte-identical to each other, and seed 43 gives a "
         "different CSV, for the single run and for the ensemble.")
     if st.button("Run V3", key="val_v3", type="primary", disabled=locked,
@@ -118,13 +119,13 @@ def render() -> None:
     # ---- V4 ---------------------------------------------------------------
     st.markdown("### V4 · Null event")
     st.markdown(
-        f"The V1 model is run {v.V4_RUNS:,} times to t = {v.V4_T_END:g} (Δt = "
-        f"{v.V4_DT:g}) with 49 events that change nothing (at times 1, 2, …, 49, "
-        "k1 is set to itself), and again without events using an independent "
+        rf"The V1 model is run {v.V4_RUNS:,} times to $t = {v.V4_T_END:g}$ ($\Delta t = "
+        rf"{v.V4_DT:g}$) with 49 events that change nothing (at times $t = 1, 2, \dots, 49$, "
+        "`k1` is set to itself), and again without events using an independent "
         "seed. If applying an event disturbed a run in any way, the two would "
         "differ. **Pass:** the agreement criterion (as in V2): for the means and "
-        f"for the SDs, at least {v.AGREEMENT_WITHIN:.0%} of points have |z| < 2 and "
-        f"none has |z| > {v.AGREEMENT_Z_LIMIT:g}.")
+        f"for the SDs, at least {v.AGREEMENT_WITHIN:.0%} of points have $|z| < 2$ and "
+        f"none has $|z| > {v.AGREEMENT_Z_LIMIT:g}$.")
     if st.button("Run V4", key="val_v4", type="primary", disabled=locked,
                  help="About half a minute: 2 × 1,000 runs."):
         state.val_v4_result = None
@@ -140,11 +141,14 @@ def render() -> None:
     st.markdown("### V5 · Event correctness")
     st.markdown(
         f"The V1 model with the event `at time > 20: A = 0` is run {v.V5_RUNS:,} times "
-        f"to t = {v.V5_T_END:g} (Δt = {v.V5_DT:g}). The model is linear, so its mean "
-        "follows the exact ODE solution 100(1 − e^(−0.1t)) before t = 20 and "
-        "100(1 − e^(−0.1(t − 20))) after it; any systematic gap is a bug. **Pass:** "
-        "every run has A = 0 at t = 20, and the mean lies within 2 SE of the ODE at "
-        f"≥ {v.V5_WITHIN:.0%} of points (spec section 6).")
+        rf"to $t = {v.V5_T_END:g}$ ($\Delta t = {v.V5_DT:g}$). The model is linear, so "
+        "its mean follows the exact ODE solution:")
+    st.latex(r"\mathbb{E}[A(t)] = \begin{cases} 100\left(1 - e^{-0.1t}\right) & t < 20 \\"
+             r" 100\left(1 - e^{-0.1(t - 20)}\right) & t \ge 20 \end{cases}")
+    st.markdown(
+        "Any systematic gap between the simulated mean and this curve is a bug. "
+        "**Pass:** every run has $A = 0$ at $t = 20$, and the mean lies within 2 SE "
+        rf"of the ODE at $\ge {v.V5_WITHIN * 100:.0f}\%$ of points (spec section 6).")
     if st.button("Run V5", key="val_v5", type="primary", disabled=locked,
                  help="About 15 seconds: 1,000 runs."):
         state.val_v5_result = None
@@ -246,7 +250,7 @@ def _v4_model() -> None:
 
 def _v4_banner(result: v.V4Result, seconds: float) -> None:
     a = result.agreement
-    _banner(result.passed, f"means within |z| < 2 at {a.mean_summary[0]:.1%} of points, "
+    _banner(result.passed, f"means within $|z| < 2$ at {a.mean_summary[0]:.1%} of points, "
                            f"SDs at {a.sd_summary[0]:.1%} ({seconds:.0f} s).")
 
 
@@ -255,7 +259,7 @@ def _v4_figures(result: v.V4Result, seconds: float) -> None:
     st.caption("Solid line and shaded band: with the 49 events. Dashed line and "
                "dotted edges: without events. They should lie on top of each other.")
     st.plotly_chart(z_plot(result), key="val_v4_z", width="stretch")
-    st.caption("z-scores at every time point after 0. Dashed lines: ±2; solid: ±4.")
+    st.caption("z-scores at every time point after 0. Dashed lines: $\\pm 2$; solid: $\\pm 4$.")
 
 
 def _v4_tables(result: v.V4Result, seconds: float) -> None:
@@ -269,20 +273,20 @@ def _v4_tables(result: v.V4Result, seconds: float) -> None:
         "Result": [_verdict(a.mean_ok), _verdict(a.sd_ok)],
     }), hide_index=True)
     st.caption(f"Check that the events really fire: a run with events has "
-               f"{result.event_rows} event rows (one at each of t = 1, …, 49).")
+               rf"{result.event_rows} event rows (one at each of $t = 1, \dots, 49$).")
 
 
 def _v5_banner(result: v.V5Result, seconds: float) -> None:
     _banner(result.passed, f"{result.runs_zero_at_20:,} of {result.n_runs:,} runs have "
-                           f"A = 0 at t = 20, and the mean is within 2 SE of the ODE at "
+                           f"$A = 0$ at $t = 20$, and the mean is within 2 SE of the ODE at "
                            f"{result.within:.1%} of points ({seconds:.0f} s).")
 
 
 def _v5_figures(result: v.V5Result, seconds: float) -> None:
     st.plotly_chart(v5_plot(result), key="val_v5_plot", width="stretch")
-    st.caption("Dark band: mean ± 2 SE (where the mean must lie, compared with the "
+    st.caption("Dark band: mean $\\pm$ 2 SE (where the mean must lie, compared with the "
                "dashed exact ODE curve). Light band: the spread of single runs "
-               "(± 1 SD), for orientation.")
+               "($\\pm$ 1 SD), for orientation.")
     st.plotly_chart(v5_z_plot(result), key="val_v5_z", width="stretch")
 
 
@@ -297,7 +301,7 @@ def _v5_tables(result: v.V5Result, seconds: float) -> None:
         "Pass needs": ["all runs", f"≥ {v.V5_WITHIN:.0%}"],
         "Result": [_verdict(result.every_run_zero), _verdict(result.within >= v.V5_WITHIN)],
     }), hide_index=True)
-    st.caption("Skipped points: t = 0 and t = 20, where the mean, the SD and the ODE "
+    st.caption("Skipped points: $t = 0$ and $t = 20$, where the mean, the SD and the ODE "
                "are all exactly 0 (spec section 6, zero denominators; the every-run "
                "check covers t = 20).")
 
@@ -342,7 +346,8 @@ def _show_model(test: str, text: str, description: str) -> None:
 
 def _v1_banner(result: v.V1Result, seconds: float) -> None:
     _banner(result.passed,
-            f"variance/mean = {result.ratio:.4f} and mean = {result.mean:.3f} "
+            rf"$\text{{variance}}/\text{{mean}} = {result.ratio:.4f}$ and "
+            rf"$\text{{mean}} = {result.mean:.3f}$ "
             f"({len(result.final_a):,} runs, seed {result.seed}, {seconds:.0f} s).")
 
 
@@ -361,12 +366,12 @@ def _v1_tables(result: v.V1Result, seconds: float) -> None:
         "Result": [_verdict(result.mean_ok), "", _verdict(result.ratio_ok)],
     }), hide_index=True)
     st.caption("A deviation of a few percent in variance/mean is expected: one "
-               "standard error at N = 1,000 is about 4.5% (spec section 6).")
+               "standard error at $N = 1{,}000$ is about 4.5% (spec section 6).")
 
 
 def _v2_banner(result: v.V2Result, seconds: float) -> None:
     a = result.agreement
-    _banner(result.passed, f"means within |z| < 2 at {a.mean_summary[0]:.1%} of points, "
+    _banner(result.passed, f"means within $|z| < 2$ at {a.mean_summary[0]:.1%} of points, "
                            f"SDs at {a.sd_summary[0]:.1%} (reference: {result.source}, "
                            f"{seconds:.0f} s).")
 
@@ -377,7 +382,7 @@ def _v2_figures(result: v.V2Result, seconds: float) -> None:
             "and dotted edges: the built-in Tellurium reference.")
     st.caption(note)
     st.plotly_chart(z_plot(result), key="val_v2_z", width="stretch")
-    st.caption("z-scores at every time point after 0. Dashed lines: ±2; solid: ±4.")
+    st.caption("z-scores at every time point after 0. Dashed lines: $\\pm 2$; solid: $\\pm 4$.")
 
 
 def _v2_tables(result: v.V2Result, seconds: float) -> None:
@@ -411,7 +416,7 @@ def _v3_figures(result: v.V3Result, seconds: float) -> None:
                "seed 43 differs.")
     st.markdown(f"**Ensembles** ({v.V3_ENSEMBLE_RUNS} runs each)")
     st.plotly_chart(v3_ensemble_plot(result), key="val_v3_ens_plot", width="stretch")
-    st.caption("Mean of species A in the three ensembles, each with its ± 1 SD band: "
+    st.caption("Mean of species A in the three ensembles, each with its $\\pm 1$ SD band: "
                "blue shading and red cross-hatching for the two seed-42 ensembles, "
                "green shading for seed 43. The two seed-42 means and bands lie exactly "
                "on top of each other (the hatching sits precisely over the blue); "

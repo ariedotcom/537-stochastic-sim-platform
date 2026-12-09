@@ -193,7 +193,7 @@ def _layout(test, saved, model, banner, figures, tables) -> None:
         if saved:
             figures(*saved)
         else:
-            st.caption(f"Press **Run {test}** above: its figures appear here, next "
+            st.caption(f"Press **Run {test}**: its figures appear here, next "
                        "to the model.")
     if saved:
         tables(*saved)

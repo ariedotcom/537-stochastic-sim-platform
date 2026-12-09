@@ -35,8 +35,8 @@ def render() -> None:
     locked = busy.is_busy()
     st.html(_STICKY_MODEL)
     st.subheader("Validation")
-    st.caption("Each test checks the simulator against known results (spec "
-               "section 6). Tests use their own fixed models and seeds, so they "
+    st.caption("Each test checks the simulator against known results"
+               ". Tests use their own fixed models and seeds, so they "
                "give the same result every time.")
     st.info("**These tests do not use the model in the Simulate tab.** Each test runs "
             "its own fixed model, shown with the test below. Editing the model text "

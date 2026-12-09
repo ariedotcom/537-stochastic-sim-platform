@@ -75,7 +75,7 @@ def render() -> None:
         "(the difference divided by its sampling error). **Pass:** for the means and "
         f"for the SDs, at least {v.AGREEMENT_WITHIN:.0%} of points have $|z| < 2$ and none "
         f"has $|z| > {v.AGREEMENT_Z_LIMIT:g}$. These marks were calibrated by simulation "
-        "so that two agreeing simulators pass about 99% of the time (team decision, M11).")
+        "so that two agreeing simulators pass about 99% of the time.")
     # Run comes first: nothing below it is needed to run V2 (team request).
     if st.button("Run V2", key="val_v2", type="primary", disabled=locked,
                  help="About 10 seconds."):

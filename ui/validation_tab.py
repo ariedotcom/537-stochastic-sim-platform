@@ -83,18 +83,13 @@ def render() -> None:
                f"(made with {v.BUILTIN_REFERENCE_MADE_WITH} by the script below), so "
                "Tellurium does not need to be installed. The reference and its script "
                "are below for checking; nothing needs to be downloaded to run V2.")
-    # The reference download, the script and the optional upload go below the
-    # model and figures (team request). The upload is read first, because the
-    # V2 plot shows it, so the two parts are drawn into containers out of order.
-    results, extras = st.container(), st.container()
-    with extras:
-        _reference_downloads(locked)
-        user_reference = _user_reference_upload(locked)
-    with results:
-        _layout("V2", state.get("val_v2_result"),
-                lambda: _show_model("V2", v.V2_MODEL, "the V2 model from spec section 6, "
-                                    "which is the spec's example model"),
-                _v2_banner, lambda r, sec: _v2_figures(r, sec, user_reference), _v2_tables)
+    _layout("V2", state.get("val_v2_result"),
+            lambda: _show_model("V2", v.V2_MODEL, "the V2 model from spec section 6, "
+                                "which is the spec's example model"),
+            _v2_banner, _v2_figures, _v2_tables)
+    # The reference download and its script go below the model and figures
+    # (team request): nothing here is needed to run V2.
+    _reference_downloads(locked)
 
     st.divider()
 
@@ -338,37 +333,6 @@ def _reference_downloads(locked: bool) -> None:
         st.code(script, language="python", height=420)   # scrolls inside
 
 
-def _user_reference_upload(locked: bool):
-    """Optional: the user's own Tellurium reference, plotted as a third set of
-    lines but not used in the pass/fail calculation. Returns (grid, mean, sd)
-    or None."""
-    upload = st.file_uploader(
-        "Optional: upload your own Tellurium reference CSV", type=["csv"],
-        key="val_v2_csv", disabled=locked,
-        help="For comparison only. It is not used in V2's pass/fail calculation, "
-             "which always uses the built-in reference.")
-    st.caption("**Optional, and not part of the test.** V2 passes or fails on the "
-               "built-in reference only. An uploaded file (made with the script "
-               "above) is added to the V2 plot as a third set of lines, "
-               "\"(Tellurium, user)\".")
-    if upload is None:
-        return None
-    try:
-        species = v.compiled(v.V2_MODEL).species
-        reference = v.read_reference_csv(upload.getvalue().decode("utf-8"), species)
-    except (ValueError, UnicodeDecodeError, IndexError) as problem:
-        st.error(f"This file cannot be used: {problem}")
-        return None
-    if not _has_v2_result():
-        st.info(f"Loaded {upload.name}. Press **Run V2**: it will be plotted next "
-                "to the built-in reference.")
-    return reference
-
-
-def _has_v2_result() -> bool:
-    return bool(st.session_state.get("val_v2_result"))
-
-
 def _show_model(test: str, text: str, description: str) -> None:
     """Show the exact model text a test runs, so it cannot be confused with
     the Simulate tab's model."""
@@ -407,15 +371,10 @@ def _v2_banner(result: v.V2Result, seconds: float) -> None:
                            f"{seconds:.0f} s).")
 
 
-def _v2_figures(result: v.V2Result, seconds: float, user_reference=None) -> None:
-    st.plotly_chart(v2_plot(result, user_reference), key="val_v2_plot", width="stretch")
+def _v2_figures(result: v.V2Result, seconds: float) -> None:
+    st.plotly_chart(v2_plot(result), key="val_v2_plot", width="stretch")
     note = ("Solid lines and shaded bands: the simulator (mean ± 1 SD). Dashed lines "
             "and dotted edges: the built-in Tellurium reference.")
-    if user_reference is not None:
-        note += (" Dash-dot lines and long-dash edges: your uploaded Tellurium "
-                 "reference (not used in the pass/fail result). If it was made with "
-                 "the same Tellurium version and seed as the built-in one, its lines "
-                 "lie exactly on the dashed ones.")
     st.caption(note)
     st.plotly_chart(z_plot(result), key="val_v2_z", width="stretch")
     st.caption("z-scores at every time point after 0. Dashed lines: ±2; solid: ±4.")

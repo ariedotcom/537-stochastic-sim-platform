@@ -9,8 +9,8 @@ te.loada, sets the Gillespie seed once, runs r.reset(); r.gillespie(0, 50, 101)
 500 times, and writes the means and standard deviations at times 0, 0.5, ...,
 50 to tellurium_reference.csv, in the same format as the platform's ensemble
 CSV. The app already includes a copy of this file, made this way, and V2 is
-judged against it; uploading your own (Validation tab, V2) is optional and
-only adds your lines to the plot.
+judged against it; this script shows how it was made, and lets anyone
+remake it.
 
 How to run it (in a Terminal, in the folder where this file is):
 
@@ -120,8 +120,8 @@ def main():
     out = Path(OUTPUT)
     out.write_text(to_csv(times, means, sds))
     print(f"Wrote {out.resolve()}")
-    print("Optional: upload it in the app (Validation tab, V2) to plot it next to "
-          "the built-in reference.")
+    print("With the same Tellurium version it is identical to the reference built "
+          "into the app (Validation tab, V2).")
 
 
 if __name__ == "__main__":

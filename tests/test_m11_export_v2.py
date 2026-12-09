@@ -159,7 +159,7 @@ def test_agreement_pass_marks():
     assert mean_ok(1, shift=9.2) is False  # largest |z| 4.6: fails
 
 
-def test_v2_accepts_an_uploaded_reference_and_detects_a_wrong_one():
+def test_v2_accepts_a_given_reference_and_detects_a_wrong_one():
     model = compile_model(check_model(v.V2_MODEL))
     other = run_ensemble(model, v.V2_RUNS, v.V2_T_END, v.V2_DT, seed=99)
     csv = ensemble_to_csv(other)
@@ -206,27 +206,18 @@ def test_validation_tab_offers_the_built_in_reference_csv():
     assert v.BUILTIN_REFERENCE.read_text().startswith("time,A_mean,A_sd,")
 
 
-def test_upload_is_optional_and_not_part_of_the_test():
+def test_no_reference_upload_in_v2():
+    # Team decision: the user's own reference upload was removed (with the
+    # same Tellurium version it is identical to the built-in one).
     app = AppTest.from_file("../app.py", default_timeout=60).run()
-    [upload] = [u for u in app.get("file_uploader") if u.proto.label.startswith("Optional")]
-    assert "not used in V2's pass/fail calculation" in upload.proto.help
-    assert any("Optional, and not part of the test." in c.value for c in app.caption)
+    assert not any("Tellurium reference" in u.proto.label for u in app.get("file_uploader"))
 
 
-def test_user_reference_is_a_third_set_of_lines_labelled_tellurium_user():
-    # An uploaded reference (here, a deliberately wrong one) is only plotted:
-    # the result, judged on the built-in reference, is unchanged.
+def test_v2_legend_says_simulator_and_tellurium():
     from stochsim.plots import v2_plot
-    result = v.run_v2()
-    grid, mean, sd = v.builtin_reference()
-    figure = v2_plot(result, (grid, mean * 1.2, sd))
-    names = [t.name for t in figure.data if t.showlegend is not False]
-    assert names[:3] == ["A (simulator)", "A (Tellurium)", "A (Tellurium, user)"]
-    user_a = [t for t in figure.data if t.name == "A (Tellurium, user)"][0]
-    assert np.allclose(user_a.y, mean[:, 0] * 1.2) and user_a.line.dash == "dashdot"
-    assert result.passed
-    assert not any("ours" in (t.name or "") for t in v2_plot(result).data)
-
+    names = [t.name for t in v2_plot(v.run_v2()).data if t.showlegend is not False]
+    assert names[:2] == ["A (simulator)", "A (Tellurium)"]
+    assert not any("ours" in n or "user" in n for n in names)
 
 
 def test_export_tab_with_model_errors_gives_short_note_only():

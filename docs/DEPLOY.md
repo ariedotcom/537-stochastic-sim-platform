@@ -46,7 +46,7 @@ name, look for the closest match, or see Streamlit's own deployment guide
   installed).
 - [ ] Validation tab: V1 to V5 run. V2 uses the built-in Tellurium
   reference, so it runs although Tellurium is not installed on the public
-  app; uploading your own reference CSV is optional.
+  app.
 - [ ] Record the public link in the README and the final report.
 
 ## If something goes wrong

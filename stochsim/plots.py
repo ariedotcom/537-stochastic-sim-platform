@@ -266,15 +266,13 @@ def v3_ensemble_plot(result) -> go.Figure:
 
 
 def compare_plot(grid, species, mean1, sd1, label1, mean2, sd2, label2,
-                 full_legend: bool = False, third=None) -> go.Figure:
+                 full_legend: bool = False) -> go.Figure:
     """Two ensembles, mean ± 1 SD of each species: the first as solid lines
     with shaded bands, the second as dashed lines with dotted band edges.
     Used by V2 (ours vs Tellurium) and V4 (with vs without events).
 
     full_legend (V4, team request): the legend also lists each ± 1 SD band,
     the line entries say "mean", and the means are listed before the bands.
-    third (V2, team request): an optional (mean, sd, label) drawn as
-    dash-dot lines with long-dash band edges (the user's uploaded reference).
     """
     colours = qualitative.Plotly
     figure = go.Figure()
@@ -283,7 +281,7 @@ def compare_plot(grid, species, mean1, sd1, label1, mean2, sd2, label2,
     for i, name in enumerate(species):
         colour = colours[i % len(colours)]
         r, g, b = hex_to_rgb(colour)
-        rank = 1000 + 10 * i            # means rank + 1, + 2; bands + 3, + 4; third + 5, + 6
+        rank = 1000 + 10 * i            # means rank + 1, + 2; bands + 3, + 4
         m, s_ = mean1[:, i], sd1[:, i]
         figure.add_trace(go.Scatter(x=t, y=m + s_, mode="lines", line=dict(width=0),
                                     legendgroup=name, showlegend=False, hoverinfo="skip"))
@@ -305,39 +303,19 @@ def compare_plot(grid, species, mean1, sd1, label1, mean2, sd2, label2,
                                         name=f"{name} ({label2}): ± 1 SD", legendrank=rank + 4,
                                         hoverinfo="skip",
                                         line=dict(color=colour, width=1, dash="dot")))
-        if third is not None:
-            um, us, label3 = third[0][:, i], third[1][:, i], third[2]
-            figure.add_trace(go.Scatter(x=t, y=um, mode="lines",
-                                        name=f"{name} ({label3}){mean_suffix}",
-                                        legendgroup=name, legendrank=rank + 5,
-                                        line=dict(color=colour, width=2, dash="dashdot")))
-            for k, edge in enumerate((um + us, um - us)):
-                figure.add_trace(go.Scatter(x=t, y=edge, mode="lines", legendgroup=name,
-                                            showlegend=full_legend and k == 0,
-                                            name=f"{name} ({label3}): ± 1 SD",
-                                            legendrank=rank + 6, hoverinfo="skip",
-                                            line=dict(color=colour, width=1,
-                                                      dash="longdash")))
     figure.update_layout(xaxis_title="Time", yaxis_title="Molecule count (mean ± 1 SD)",
                          margin=dict(l=10, r=10, t=30, b=10))
     # Plotly reverses legends that contain a filled area; keep the ranks' order
-    # (simulator / first set, then the second, then the third).
+    # (first set, then the second: e.g. simulator, then Tellurium).
     figure.update_layout(legend=dict(traceorder="grouped"))
     return figure
 
 
-def v2_plot(result, user_reference=None) -> go.Figure:
+def v2_plot(result) -> go.Figure:
     """V2: our simulator (solid, shaded) against the built-in Tellurium
-    reference (dashed, dotted edges); optionally also the user's uploaded
-    Tellurium reference (dash-dot, long-dash edges), which is only plotted,
-    not used in the pass/fail calculation."""
-    third = None
-    if user_reference is not None:
-        _, user_mean, user_sd = user_reference
-        third = (user_mean, user_sd, "Tellurium, user")
+    reference (dashed, dotted edges)."""
     return compare_plot(result.grid, result.species, result.ours_mean, result.ours_sd,
-                        "simulator", result.ref_mean, result.ref_sd, "Tellurium",
-                        third=third)
+                        "simulator", result.ref_mean, result.ref_sd, "Tellurium")
 
 
 def v4_plot(result) -> go.Figure:

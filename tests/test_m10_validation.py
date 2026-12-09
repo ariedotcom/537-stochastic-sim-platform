@@ -210,12 +210,12 @@ def test_v3_model_left_figures_right_banner_above_tables_below():
 
 
 def test_v2_run_button_first_and_reference_extras_below_the_figures():
-    # Team request: Run V2 comes first; the reference download, the script
-    # and the optional upload are below the model and figures.
+    # Team request: Run V2 comes first; the reference download and the script
+    # are below the model and figures.
     from pathlib import Path
     source = (Path(__file__).resolve().parent.parent / "ui" / "validation_tab.py").read_text()
     v2 = source[source.index("# ---- V2"):source.index("# ---- V3")]
-    assert v2.index('key="val_v2"') < v2.index("results, extras = st.container(), st.container()")
+    assert v2.index('key="val_v2"') < v2.index('_layout("V2"') < v2.index("_reference_downloads(locked)")
     assert "are below for checking" in v2
     app = AppTest.from_file("../app.py", default_timeout=120).run()
     app.button(key="val_v2").click().run()

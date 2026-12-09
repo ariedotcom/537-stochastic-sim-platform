@@ -206,7 +206,12 @@ def test_v3_model_left_figures_right_banner_above_tables_below():
     assert any(s.value.startswith("**PASS**") and "seed 42" in s.value for s in app.success)
     assert not v3_left.dataframe and not v3_right.dataframe
     # before a run, the figure column says where the figures will appear
-    assert any("Press **Run V1** above" in c.value for c in pairs[1].caption)
+    assert any(c.value == "Press **Run V1**: its figures appear here, next to the model."
+               for c in pairs[1].caption)
+    # the model headings have no description in brackets (team request)
+    assert [m.value for left in pairs[0::2] for m in left.markdown
+            if "Model used by" in m.value] == [
+        f"**Model used by V{n}**:" for n in range(1, 6)]
 
 
 def test_v2_run_button_first_and_reference_extras_below_the_figures():

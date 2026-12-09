@@ -57,7 +57,7 @@ def render() -> None:
     busy.slot("v1", _run_v1)
     busy.stopped_note("v1", "V1 was stopped before it finished. Press Run V1 to start again.")
     _layout("V1", state.get("val_v1_result"),
-            lambda: _show_model("V1", v.V1_MODEL, "the V1 model"),
+            lambda: _show_model("V1", v.V1_MODEL),
             _v1_banner, _v1_figures, _v1_tables)
 
     st.divider()
@@ -84,8 +84,7 @@ def render() -> None:
                "Tellurium does not need to be installed. The reference and its script "
                "are below for checking; nothing needs to be downloaded to run V2.")
     _layout("V2", state.get("val_v2_result"),
-            lambda: _show_model("V2", v.V2_MODEL, "the V2 model, "
-                                "which is the example model"),
+            lambda: _show_model("V2", v.V2_MODEL),
             _v2_banner, _v2_figures, _v2_tables)
     # The reference download and its script go below the model and figures
     # (team request): nothing here is needed to run V2.
@@ -110,8 +109,7 @@ def render() -> None:
     busy.slot("v3", _run_v3)
     busy.stopped_note("v3", "V3 was stopped before it finished. Press Run V3 to start again.")
     _layout("V3", state.get("val_v3_result"),
-            lambda: _show_model("V3", EXAMPLE_MODEL, "the example model (the "
-                                "same text the model text box starts with)"),
+            lambda: _show_model("V3", EXAMPLE_MODEL),
             _v3_banner, _v3_figures, _v3_tables)
 
     st.divider()
@@ -156,7 +154,7 @@ def render() -> None:
     busy.slot("v5", _run_v5)
     busy.stopped_note("v5", "V5 was stopped before it finished. Press Run V5 to start again.")
     _layout("V5", state.get("val_v5_result"),
-            lambda: _show_model("V5", v.V5_MODEL, "the V1 model plus one event"),
+            lambda: _show_model("V5", v.V5_MODEL),
             _v5_banner, _v5_figures, _v5_tables)
 
 
@@ -193,7 +191,7 @@ def _layout(test, saved, model, banner, figures, tables) -> None:
         if saved:
             figures(*saved)
         else:
-            st.caption(f"Press **Run {test}** above: its figures appear here, next "
+            st.caption(f"Press **Run {test}**: its figures appear here, next "
                        "to the model.")
     if saved:
         tables(*saved)
@@ -248,8 +246,7 @@ def _progress(bar, label):
 
 
 def _v4_model() -> None:
-    st.markdown("**Model used by V4** (the V1 model plus 49 events: "
-                "`at time > 1: k1 = k1` … `at time > 49: k1 = k1`):")
+    st.markdown("**Model used by V4**:")
     with st.expander("Show the full V4 model text"):
         st.code(v.V4_MODEL.strip(), language=None)
 
@@ -343,10 +340,10 @@ def _reference_downloads(locked: bool) -> None:
         st.code(script, language="python", height=420)   # scrolls inside
 
 
-def _show_model(test: str, text: str, description: str) -> None:
+def _show_model(test: str, text: str) -> None:
     """Show the exact model text a test runs, so it cannot be confused with
     the Simulate tab's model."""
-    st.markdown(f"**Model used by {test}** ({description}):")
+    st.markdown(f"**Model used by {test}**:")
     st.code(text.strip(), language=None)
 
 

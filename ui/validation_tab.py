@@ -47,9 +47,13 @@ def render() -> None:
     st.markdown(
         f"The V1 model (births at rate 10, deaths at rate 0.1 per molecule) is run "
         f"{v.V1_RUNS:,} times to $t = {v.V1_T_END:g}$. At steady state A follows a "
-        "Poisson distribution with mean 100, whose variance equals its mean. "
-        rf"**Pass:** $\left|\text{{variance}}/\text{{mean}} - 1\right| < {v.V1_RATIO_LIMIT:.3f}$ and "
-        rf"$\left|\text{{mean}} - 100\right| < {v.V1_MEAN_LIMIT}$.")
+        "Poisson distribution with mean $k_1/k_2 = 100$, whose variance equals its mean.")
+    # The pass condition has its own line, with a ? that explains it (team request).
+    st.markdown(
+        rf"**Pass:** $\left|\text{{variance}}/\text{{mean}} - 1\right| < 3\sqrt{{2/999}} "
+        rf"\approx {v.V1_RATIO_LIMIT:.3f}$ and $\left|\text{{mean}} - 100\right| < "
+        rf"3 \cdot 10/\sqrt{{1000}} \approx {v.V1_MEAN_LIMIT}$.",
+        help=V1_PASS_HELP)
     if st.button("Run V1", key="val_v1", type="primary", disabled=locked,
                  help="About a minute: 1,000 runs to t = 200."):
         state.val_v1_result = None
@@ -156,6 +160,18 @@ def render() -> None:
     _layout("V5", state.get("val_v5_result"),
             lambda: _show_model("V5", v.V5_MODEL),
             _v5_banner, _v5_figures, _v5_tables)
+
+
+# What V1's pass condition means (team request; the ? beside it).
+V1_PASS_HELP = (
+    "V1 first checks if the simulator produces the right amount of randomness. "
+    "The ratio of variance/mean of the simulated data must be within 3 "
+    r"relative standard errors of 1. $\sqrt{2/999}$ is the relative standard error "
+    "of a variance estimated from 1,000 normally distributed samples.\n\n"
+    "V1 also checks if the simulator settles at the right average. The "
+    "mean of the simulated data must be within 3 standard errors of 100. The "
+    r"standard error of the mean is $10/\sqrt{1000}$: the SD of Poisson(100), "
+    r"$\sqrt{100} = 10$, divided by $\sqrt{N}$, where $N = 1{,}000$ runs.")
 
 
 # ---- Layout of a test's results (team request, after M16) ------------------------

@@ -250,3 +250,21 @@ def test_v5_ode_solution_is_a_displayed_piecewise_equation():
     text = " ".join(m.value for m in app.markdown)
     assert "$|z| < 2$" in text and r"$\Delta t = 0.5$" in text and "$A = 0$ at $t = 20$" in text
     assert "|z| < 2 " not in text.replace("$|z| < 2$", "")
+
+
+def test_v1_pass_condition_has_an_explanation_and_matches_its_limits():
+    # Team request: a ? beside V1's pass condition explains it, and the
+    # condition shows how its limits are made. Those numbers must give the
+    # limits V1 actually uses.
+    import math
+    from ui.validation_tab import V1_PASS_HELP
+    app = AppTest.from_file("../app.py", default_timeout=60).run()
+    [line] = [m for m in app.markdown if m.value.startswith("**Pass:**")
+              and r"3\sqrt{2/999} \approx 0.134" in m.value]
+    assert line.help == V1_PASS_HELP
+    assert r"3 \cdot 10/\sqrt{1000} \approx 0.95" in line.value
+    assert "Eq." not in line.value and "Eq." not in V1_PASS_HELP
+    assert r"$\sqrt{2/999}$" in V1_PASS_HELP and r"$10/\sqrt{1000}$" in V1_PASS_HELP
+    assert math.isclose(v.V1_RATIO_LIMIT, 3 * math.sqrt(2 / 999))
+    assert round(3 * 10 / math.sqrt(1000), 2) == v.V1_MEAN_LIMIT
+    assert any("mean $k_1/k_2 = 100$" in m.value for m in app.markdown)

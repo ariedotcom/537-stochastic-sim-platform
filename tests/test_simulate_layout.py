@@ -261,8 +261,10 @@ def test_page_script_is_added_once_and_allowed_to_run():
     scripts = [h for h in app.get("html") if h.proto.unsafe_allow_javascript]
     assert len(scripts) == 1
     body = scripts[0].proto.body
+    # pageBackground: the copied picture uses the page's background, so the
+    # plot's light text stays readable in dark mode (found in the browser test).
     for part in ("stochsim-copy", "navigator.clipboard.write", "ClipboardItem",
-                 "stochsim-divider", "sim_model_panel"):
+                 "stochsim-divider", "sim_model_panel", "pageBackground()"):
         assert part in body
     assert str(page_scripts.MIN_MODEL_SHARE) in body and str(page_scripts.MAX_MODEL_SHARE) in body
 

@@ -13,8 +13,9 @@ only adds the button and the divider; it changes nothing that Streamlit or
 the simulator does.
 
 How the copy works: a Plotly plot is drawn as a few stacked SVG layers. The
-script stacks copies of those layers into one SVG picture, draws that onto a
-canvas at twice the screen resolution (so it stays sharp when pasted), and
+script stacks copies of those layers into one SVG picture on the page's
+background colour (white in light mode, dark grey in dark mode, so the
+plot's text stays readable), draws that onto a canvas at twice the screen resolution (so it stays sharp when pasted), and
 writes the PNG to the clipboard. The browser may draw the text in a slightly
 different font from the screen: an SVG drawn as a picture cannot use the
 page's web fonts.
@@ -40,6 +41,15 @@ _SCRIPT = """
   const COPY_ICON = "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 " +
                     "1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z";
 
+  // The picture's background is the page's, so the plot's text stays
+  // readable in dark mode too (its text is light there).
+  function pageBackground() {
+    const page = document.querySelector(".stApp") || document.body;
+    const colour = getComputedStyle(page).backgroundColor;
+    const clear = !colour || colour === "transparent" || colour === "rgba(0, 0, 0, 0)";
+    return clear ? "white" : colour;
+  }
+
   function plotPng(plot) {
     const layers = plot.querySelectorAll("svg.main-svg");
     const box = layers[0].getBoundingClientRect();
@@ -52,7 +62,7 @@ _SCRIPT = """
     const background = document.createElementNS(NS, "rect");
     background.setAttribute("width", "100%");
     background.setAttribute("height", "100%");
-    background.setAttribute("fill", "white");
+    background.setAttribute("fill", pageBackground());
     picture.appendChild(background);
     layers.forEach(function (layer) {
       const copy = layer.cloneNode(true);

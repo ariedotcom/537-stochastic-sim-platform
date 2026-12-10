@@ -4,7 +4,7 @@ BIOEN 537 term project (Angela Wei, Arie Lin-Goldstein). A Streamlit web app
 that simulates mass-action reaction models with the Gillespie direct method.
 The full specification is in `docs/specification_v3.md`.
 
-**Public app:** https://welchescheeses-stochastic-sim-platform.streamlit.app/
+**Public app:** _link to be added after deployment (docs/DEPLOY.md)_
 
 ## Run it locally
 
@@ -51,6 +51,8 @@ ui/                        Streamlit code
     simulate_tab.py             Simulate tab: three panels that fill the window
                                  (layout change after M16; the spec's Model,
                                  Single run, Ensemble tabs)
+    page_scripts.py             browser script: "Copy plot" buttons, and the
+                                 draggable divider beside the model panel
     model_tab.py           M1   model panel: GUI form / Text entry toggle;
                                  M2-4 Check model; model file upload
     single_run_tab.py      M6   single-run panel: end time, seed, Run, step

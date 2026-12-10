@@ -8,15 +8,21 @@ then the Validation and Export tabs.
 
 import streamlit as st
 
-from ui import busy, export_tab, simulate_tab, validation_tab
+from ui import busy, export_tab, page_scripts, simulate_tab, validation_tab
 
 st.set_page_config(page_title="Stochastic Simulation Platform", layout="wide")
 busy.begin_page()   # long jobs lock the page (ui/busy.py, M16)
+page_scripts.render()   # "Copy plot" buttons, and the Simulate tab's divider
+
+GITHUB_URL = "https://github.com/ariedotcom/537-stochastic-sim-platform"
 
 # One compact row (title, guide button), so the Simulate tab's panels get as
 # much of the window as possible.
-title_column, help_column = st.columns([4, 1], vertical_alignment="center")
+title_column, github_column, help_column = st.columns([4, 0.7, 1],
+                                                     vertical_alignment="center")
 title_column.title("Stochastic Simulation Platform")
+github_column.link_button("GitHub", GITHUB_URL, icon=":material/code:", width="stretch",
+                          help="The project's code on GitHub (opens in a new tab).")
 with help_column.popover("How to use this app", icon=":material/help:", width="stretch"):
     st.markdown(
         "The **Simulate** tab has three panels: the model (left), the single "

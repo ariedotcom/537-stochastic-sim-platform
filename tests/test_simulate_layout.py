@@ -251,3 +251,33 @@ def test_model_text_box_stretches_and_header_is_one_row():
     app = new_app()
     assert "How to use this app" in popover_labels(app)
     assert not any(e.label == "How to use this app" for e in app.expander)
+
+
+# ---- Copy plot, GitHub link, resizable model panel (team requests) ----------------
+
+def test_page_script_is_added_once_and_allowed_to_run():
+    from ui import page_scripts
+    app = new_app()
+    scripts = [h for h in app.get("html") if h.proto.unsafe_allow_javascript]
+    assert len(scripts) == 1
+    body = scripts[0].proto.body
+    for part in ("stochsim-copy", "navigator.clipboard.write", "ClipboardItem",
+                 "stochsim-divider", "sim_model_panel"):
+        assert part in body
+    assert str(page_scripts.MIN_MODEL_SHARE) in body and str(page_scripts.MAX_MODEL_SHARE) in body
+
+
+def test_page_script_has_no_markup_inside_it():
+    # Streamlit's HTML cleaner (DOMPurify) silently drops a <script> whose text
+    # contains markup such as "<svg" or "</path>": the buttons then never appear
+    # (found in the browser test).
+    import re
+    from ui import page_scripts
+    inside = page_scripts._SCRIPT.split("<script>", 1)[1].rsplit("</script>", 1)[0]
+    assert not re.search(r"<[/\w]", inside)
+
+
+def test_github_link_next_to_how_to_use():
+    app = new_app()
+    [link] = [b for b in app.get("link_button") if b.proto.label == "GitHub"]
+    assert link.proto.url == "https://github.com/ariedotcom/537-stochastic-sim-platform"

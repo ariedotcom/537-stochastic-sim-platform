@@ -42,6 +42,9 @@ _STYLE = f"""<style>
    overlapped the title once the space above the page was reduced), and
    there is less empty space above and below the content. */
 [data-testid="stHeader"] {{ display: none !important; }}
+/* The page script (ui/page_scripts.py) draws nothing: take no room for it. */
+[data-testid="stElementContainer"]:has(> [data-testid="stHtml"] > script:only-child) {{
+    display: none !important; }}
 .stMainBlockContainer {{ padding-top: 1rem !important; padding-bottom: 0 !important; }}
 /* A smaller page title, in one row with the "How to use" button (app.py). */
 .stMainBlockContainer h1 {{ font-size: 1.75rem !important; padding: 0 !important; }}
